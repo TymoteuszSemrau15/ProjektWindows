@@ -1,0 +1,44 @@
+﻿using MagazynProjekt.Models.Dto;
+using MagazynProjekt.Services.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+
+namespace MagazynProjekt.Controllers.Api;
+
+[ApiController]
+[Route("api/dostawy")]
+[Authorize(Policy = "Magazynier")]
+public class DostawyController : ControllerBase
+{
+    private readonly IDostawaService _service;
+    public DostawyController(IDostawaService service) => _service = service;
+
+    [HttpPost]
+    public async Task<ActionResult<int>> Utworz(UtworzDostaweRequest request)
+    {
+        var id = await _service.UtworzDostaweAsync(request);
+        return CreatedAtAction(nameof(Get), new { id }, id);
+    }
+
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<DostawaWidok>> Get(int id) => Ok(await _service.GetAsync(id));
+
+    [HttpPost("{id:int}/pozycje")]
+    public async Task<ActionResult<int>> DodajPozycje(int id, DodajPozycjeDostawyRequest request) =>
+        Ok(await _service.DodajPozycjeAsync(id, request));
+
+    [HttpPost("{id:int}/przydzial-miejsc")]
+    public async Task<IActionResult> PrzydzielMiejsca(int id, PrzydzielMiejsceRequest request)
+    {
+        await _service.PrzydzielMiejscaAsync(id, request);
+        return NoContent();
+    }
+
+    [HttpPost("{id:int}/zatwierdz")]
+    public async Task<ActionResult<DostawaWidok>> Zatwierdz(int id, ZatwierdzDostaweRequest request)
+    {
+        var pracownikId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        return Ok(await _service.ZatwierdzAsync(id, request, pracownikId));
+    }
+}

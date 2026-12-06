@@ -1,0 +1,21 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+
+## Rider / JetBrains
+.idea/
+*.sln.iml
+
+## Visual Studio
+.vs/
+
+## Logi i sekrety lokalne
+*.log
+appsettings.Development.json
+appsettings.Local.json
+
+## System
+.DS_Store
+Thumbs.db
