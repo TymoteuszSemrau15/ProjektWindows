@@ -1,0 +1,32 @@
+﻿@{ ViewData["Title"] = "Zmiana hasła"; }
+<h1>Zmiana hasła</h1>
+<p class="lead">Ustaw nowe hasło do konta.</p>
+<div class="card" style="max-width:420px;">
+    <div id="msg"></div>
+    <form id="form" class="stack">
+        <label>Obecne hasło
+            <input id="stare" type="password" autocomplete="current-password" required />
+        </label>
+        <label>Nowe hasło
+            <input id="nowe" type="password" autocomplete="new-password" required />
+        </label>
+        <button class="primary" type="submit">Zmień hasło</button>
+    </form>
+</div>
+@section Scripts {
+    <script>
+    document.getElementById("form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const msg = document.getElementById("msg");
+        try {
+            await api("/api/auth/zmiana-hasla", "POST", {
+                stareHaslo: val("stare"),
+                noweHaslo: val("nowe")
+            });
+            show(msg, "Hasło zmienione.", "ok");
+        } catch (err) {
+            show(msg, err.message, "bad");
+        }
+    });
+    </script>
+}

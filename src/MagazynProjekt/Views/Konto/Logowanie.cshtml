@@ -6,38 +6,113 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Logowanie — Magazyn</title>
-    <link rel="stylesheet" href="~/css/windows.css" />
+    <title>Logowanie</title>
+    <style>
+        * { box-sizing: border-box; }
+        html, body { margin: 0; min-height: 100%; }
+        body {
+            font-family: Inter, "Segoe UI", system-ui, sans-serif;
+            color: #f4f0ff;
+            background:
+                radial-gradient(900px 500px at 70% 10%, #c4b5fd 0%, transparent 55%),
+                radial-gradient(700px 500px at 15% 90%, #ddd6fe 0%, transparent 50%),
+                #ece9f6;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+        }
+        .card {
+            width: min(420px, 100%);
+            background:
+                radial-gradient(420px 220px at 50% -10%, rgba(139, 92, 246, .45), transparent 60%),
+                linear-gradient(180deg, #24143d 0%, #140c24 100%);
+            border: 1px solid rgba(255,255,255,.08);
+            border-radius: 28px;
+            padding: 36px 28px 28px;
+            box-shadow: 0 30px 80px rgba(46, 16, 90, .28);
+        }
+        .logo {
+            width: 54px; height: 54px; margin: 0 auto 16px;
+            border-radius: 50%;
+            display: grid; place-items: center;
+            background: radial-gradient(circle at 40% 35%, #7c3aed, #4c1d95);
+            box-shadow: 0 0 0 10px rgba(124, 58, 237, .12), 0 0 0 22px rgba(124, 58, 237, .06);
+            font-weight: 700;
+        }
+        h1 { text-align: center; font-size: 28px; margin: 0 0 8px; letter-spacing: -0.03em; }
+        p.sub { text-align: center; color: #b7a8d4; margin: 0 0 26px; line-height: 1.45; font-size: 14px; }
+        label { display: block; font-size: 13px; color: #d5c8ee; margin: 0 0 14px; }
+        input {
+            width: 100%;
+            margin-top: 7px;
+            background: #2a1848;
+            border: 1px solid #4c3474;
+            color: white;
+            border-radius: 999px;
+            padding: 13px 16px;
+            font: inherit;
+        }
+        input:focus { outline: none; border-color: #a78bfa; box-shadow: 0 0 0 4px rgba(167, 139, 250, .2); }
+        button {
+            width: 100%;
+            margin-top: 8px;
+            border: 0;
+            cursor: pointer;
+            color: white;
+            font: inherit;
+            font-weight: 650;
+            border-radius: 999px;
+            padding: 14px 16px;
+            background: linear-gradient(90deg, #7c3aed, #8b5cf6 55%, #a78bfa);
+            box-shadow: 0 10px 24px rgba(124, 58, 237, .35);
+        }
+        button:disabled { opacity: .7; cursor: wait; }
+        .msg { min-height: 20px; margin: 0 0 10px; color: #fecaca; font-size: 13px; text-align: center; }
+    </style>
 </head>
 <body>
-<div class="login-wrap">
-    <form id="form" class="card login-card">
-        <div class="brand" style="padding-bottom:18px;">
-            <div class="mark">M</div>
-            <div>
-                <strong>Magazyn</strong>
-                <span>system wewnętrzny</span>
-            </div>
-        </div>
-        <h1>Zaloguj się</h1>
-        <p class="lead">Konto startowe: admin / admin</p>
-        <div id="msg"></div>
-        <div class="stack">
-            <label>Login<input id="login" autocomplete="username" value="admin" required /></label>
-            <label>Hasło<input id="haslo" type="password" autocomplete="current-password" required /></label>
-            <button class="primary" type="submit">Wejdź</button>
-        </div>
-    </form>
-</div>
-<script src="~/js/app.js"></script>
+<form class="card" id="form">
+    <div class="logo">M</div>
+    <h1>Zaloguj się</h1>
+    <p class="sub">Wejdź do systemu magazynu.</p>
+    <div class="msg" id="msg"></div>
+    <label>Login
+        <input id="login" autocomplete="username" required />
+    </label>
+    <label>Hasło
+        <input id="haslo" type="password" autocomplete="current-password" required />
+    </label>
+    <button type="submit" id="btn">Wejdź</button>
+</form>
 <script>
 document.getElementById("form").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const msg = document.getElementById("msg");
+    const btn = document.getElementById("btn");
+    msg.textContent = "";
+    btn.disabled = true;
     try {
-        const r = await api("/api/auth/login", "POST", { login: val("login"), haslo: val("haslo") });
-        location.href = r.wymaganaZmianaHasla ? "/Konto/ZmianaHasla" : "/Home";
+        const res = await fetch("/api/auth/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({
+                login: document.getElementById("login").value,
+                haslo: document.getElementById("haslo").value
+            })
+        });
+        const text = await res.text();
+        let data = {};
+        try { data = text ? JSON.parse(text) : {}; } catch { data = {}; }
+        if (!res.ok) {
+            msg.textContent = data.error || "Nie udało się zalogować (" + res.status + ").";
+            return;
+        }
+        location.href = data.wymaganaZmianaHasla ? "/Konto/ZmianaHasla" : "/Home/Index";
     } catch (err) {
-        show(document.getElementById("msg"), err.message, "bad");
+        msg.textContent = "Brak połączenia z serwerem.";
+    } finally {
+        btn.disabled = false;
     }
 });
 </script>

@@ -24,7 +24,6 @@ public class TowarService : ITowarService
         _dziennik = dziennik;
     }
 
-    // ---- UC04: Ustawienie atrybutów towaru ----
     public async Task UstawAtrybutyAsync(int towarId, UstawAtrybutyTowaruRequest request, int pracownikId)
     {
         var towar = await _towary.GetByIdAsync(towarId)
@@ -44,12 +43,63 @@ public class TowarService : ITowarService
         towar.StawkaVat = request.StawkaVat;
         towar.MinimalnyStan = request.MinimalnyStan;
         towar.KodKreskowy = request.KodKreskowy;
+        towar.MarzaProcent = request.MarzaProcent;
 
         await _towary.SaveChangesAsync();
         await _dziennik.ZapiszAsync(pracownikId, "AKTUALIZACJA_ATRYBUTOW_TOWARU", "towar", towar.Id);
     }
 
-    // ---- UC06: Wyszukiwanie towaru ----
+    public async Task<int> UtworzAsync(UtworzTowarRequest request, int pracownikId)
+    {
+        if (await _producenci.GetByIdAsync(request.ProducentId) is null)
+            throw new ValidationException("Podany producent nie istnieje.");
+
+        if (string.IsNullOrWhiteSpace(request.Nazwa))
+            throw new ValidationException("Nazwa towaru jest wymagana.");
+
+        var towar = new Towar
+        {
+            ProducentId = request.ProducentId,
+            RodzajId = request.RodzajId,
+            Nazwa = request.Nazwa.Trim(),
+            OkresWaznosciDni = request.OkresWaznosciDni,
+            CenaSprzedazyNetto = request.CenaSprzedazyNetto,
+            StawkaVat = request.StawkaVat,
+            MinimalnyStan = request.MinimalnyStan,
+            KodKreskowy = string.IsNullOrWhiteSpace(request.KodKreskowy) ? null : request.KodKreskowy.Trim(),
+            Aktywny = true
+        };
+
+        await _towary.AddAsync(towar);
+        await _towary.SaveChangesAsync();
+        await _dziennik.ZapiszAsync(pracownikId, "UTWORZENIE_TOWARU", "towar", towar.Id);
+        return towar.Id;
+    }
+
+    public async Task<TowarSzczegolyWidok> GetSzczegolyAsync(int towarId)
+    {
+        var t = _towary.QueryZPowiazaniami().FirstOrDefault(x => x.Id == towarId)
+                ?? throw new NotFoundException("Nie znaleziono towaru.");
+
+        var aktywneBlokady = t.Blokady.Any(bl => bl.JestAktywna);
+        var iloscDostepna = aktywneBlokady ? 0 : t.Partie
+            .Where(p => p.DataWaznosci >= DateOnly.FromDateTime(DateTime.UtcNow))
+            .SelectMany(p => p.Stany).Sum(s => s.Ilosc);
+        var najblizszaWaznosc = t.Partie
+            .Where(p => p.Stany.Sum(s => s.Ilosc) > 0)
+            .Select(p => (DateOnly?)p.DataWaznosci)
+            .OrderBy(d => d)
+            .FirstOrDefault();
+        var miejsce = t.Partie.SelectMany(p => p.Stany).Where(s => s.Ilosc > 0)
+            .Select(s => s.Miejsce.Kod).FirstOrDefault();
+
+        return new TowarSzczegolyWidok(
+            t.Id, t.Nazwa, t.ProducentId, t.Producent.Nazwa, t.RodzajId, t.Rodzaj.Nazwa,
+            t.KodKreskowy, t.CenaSprzedazyNetto, t.StawkaVat, t.MarzaProcent,
+            t.OkresWaznosciDni, t.MinimalnyStan, iloscDostepna, najblizszaWaznosc, miejsce);
+    }
+    
+    
     public async Task<List<TowarWyszukanyWidok>> WyszukajAsync(KryteriaWyszukiwaniaTowaru k)
     {
         var query = _towary.QueryZPowiazaniami().AsQueryable();
@@ -96,7 +146,6 @@ public class TowarService : ITowarService
         return wynik.ToList();
     }
 
-    // ---- UC03: Ewidencja ilościowa ----
     public async Task<List<EwidencjaIlosciowaWidok>> GetEwidencjeIlosciowaAsync()
     {
         var towary = _towary.QueryZPowiazaniami().ToList();
@@ -114,7 +163,7 @@ public class TowarService : ITowarService
         }).ToList();
     }
 
-    // ---- UC03: Ewidencja wartościowa (wg cen zakupu partii) ----
+    
     public async Task<List<EwidencjaWartosciowaWidok>> GetEwidencjeWartosciowaAsync()
     {
         var towary = _towary.QueryZPowiazaniami().ToList();

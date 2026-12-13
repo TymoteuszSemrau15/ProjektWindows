@@ -10,4 +10,6 @@ public interface ITowarService
     Task<List<TowarWyszukanyWidok>> WyszukajAsync(KryteriaWyszukiwaniaTowaru kryteria);
     Task<List<EwidencjaIlosciowaWidok>> GetEwidencjeIlosciowaAsync();
     Task<List<EwidencjaWartosciowaWidok>> GetEwidencjeWartosciowaAsync();
+    Task<int> UtworzAsync(UtworzTowarRequest request, int pracownikId);
+    Task<TowarSzczegolyWidok> GetSzczegolyAsync(int towarId);
 }

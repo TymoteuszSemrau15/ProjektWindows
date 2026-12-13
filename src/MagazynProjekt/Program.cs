@@ -4,6 +4,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using MagazynProjekt.Data;
 using MagazynProjekt.Exceptions;
+using MagazynProjekt.Models.Entities;
+using MagazynProjekt.Models.Enums;
 using MagazynProjekt.Repositories.Implementations;
 using MagazynProjekt.Repositories.Interfaces;
 using MagazynProjekt.Services.Implementations;
@@ -11,15 +13,12 @@ using MagazynProjekt.Services.Interfaces;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using MagazynProjekt.Models.Entities;
-using MagazynProjekt.Models.Enums;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
-
 
 var projectRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", ".."));
 
@@ -35,11 +34,8 @@ builder.Configuration.AddJsonFile(
     optional: false,
     reloadOnChange: true);
 
-builder.Services.AddAuthorization(options =>
-{
-    options.AddPolicy("Kierownik", p => p.RequireClaim("rola", "KIEROWNIK", "ADMIN"));
-    options.AddPolicy("Magazynier", p => p.RequireClaim("rola", "MAGAZYNIER", "KIEROWNIK", "ADMIN"));
-});
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("MagazynDb")));
 
 builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -61,10 +57,19 @@ builder.Services
         };
     });
 
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("MagazynDb")));
+
 builder.Services.AddAuthorization(options =>
 {
-    options.AddPolicy("Kierownik", p => p.RequireClaim("rola", "KIEROWNIK"));
-    options.AddPolicy("Magazynier", p => p.RequireClaim("rola", "MAGAZYNIER", "KIEROWNIK"));
+    options.AddPolicy("Kierownik", p => p.RequireClaim("rola", "KIEROWNIK", "ADMIN"));
+    options.AddPolicy("Magazynier", p => p.RequireClaim("rola", "MAGAZYNIER", "KIEROWNIK", "ADMIN"));
+});
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("Kierownik", p => p.RequireClaim("rola", "KIEROWNIK", "ADMIN"));
+    options.AddPolicy("Magazynier", p => p.RequireClaim("rola", "MAGAZYNIER", "KIEROWNIK", "ADMIN"));
 });
 
 builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
@@ -110,9 +115,16 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 
+
+app.MapControllerRoute(
+    name: "root",
+    pattern: "",
+    defaults: new { controller = "Konto", action = "Logowanie" });
+
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Konto}/{action=Logowanie}/{id?}");
+    pattern: "{controller}/{action=Index}/{id?}");
+
 app.MapControllers();
 
 try
@@ -145,6 +157,5 @@ catch (Exception ex)
 {
     app.Logger.LogError(ex, "Nie udało się utworzyć konta admin.");
 }
-
 
 app.Run();

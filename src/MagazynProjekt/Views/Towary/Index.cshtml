@@ -1,0 +1,260 @@
+﻿@{ ViewData["Title"] = "Towary"; }
+<h1>Towary</h1>
+<p class="lead">Szukanie towarów oraz ich stany ilościowe i wartościowe.</p>
+
+<div class="card" style="margin-bottom:14px;">
+    <h2>Dodaj towar</h2>
+    <div id="dodajMsg"></div>
+    <form id="formDodaj" class="row">
+        <label>Nazwa towaru
+            <input id="n_nazwa" required />
+        </label>
+
+        <label>Producent
+            <div style="display:flex; gap:6px;">
+                <select id="n_producentId" required style="flex:1;"></select>
+                <button type="button" id="btnNowyProducent" title="Dodaj nowego producenta">+ Nowy</button>
+            </div>
+        </label>
+
+        <label>Rodzaj
+            <div style="display:flex; gap:6px;">
+                <select id="n_rodzajId" required style="flex:1;"></select>
+                <button type="button" id="btnNowyRodzaj" title="Dodaj nowy rodzaj">+ Nowy</button>
+            </div>
+        </label>
+
+        <label>Cena netto
+            <input id="n_cena" type="number" step="0.01" min="0" required />
+        </label>
+        <label>Stawka VAT %
+            <input id="n_vat" type="number" step="0.01" min="0" value="23" required />
+        </label>
+        <label>Okres ważności (dni)
+            <input id="n_okres" type="number" min="0" required />
+        </label>
+        <label>Min. stan
+            <input id="n_minStan" type="number" min="0" value="0" required />
+        </label>
+        <button class="primary" type="submit" style="align-self:flex-end;">Dodaj towar</button>
+    </form>
+</div>
+
+<div class="card">
+    <div class="row">
+        <label>Szukaj
+            <input id="fraza" placeholder="nazwa, kod kreskowy..." />
+        </label>
+        <label>Sortuj po
+            <select id="sortujPo">
+                <option value="nazwa">Nazwa</option>
+                <option value="cena">Cena</option>
+                <option value="marza">Marża</option>
+                <option value="producent_nazwa">Producent</option>
+                <option value="rodzaj">Rodzaj</option>
+                <option value="data_waznosci">Data ważności</option>
+            </select>
+        </label>
+        <label style="flex:none; min-width:0;">
+            <span>&nbsp;</span>
+            <label style="flex-direction:row; align-items:center; gap:6px;">
+                <input type="checkbox" id="malejaco" style="width:auto;" /> malejąco
+            </label>
+        </label>
+        <button class="primary" id="szukaj" type="button" style="align-self:flex-end;">Szukaj</button>
+    </div>
+</div>
+
+<div id="msg"></div>
+
+<div class="table-wrap" style="margin-top:14px;">
+    <table>
+        <thead>
+        <tr>
+            <th>Nazwa</th>
+            <th>Producent</th>
+            <th>Rodzaj</th>
+            <th>Cena netto</th>
+            <th>Marża %</th>
+            <th>Ilość dostępna</th>
+            <th>Najbliższa data ważności</th>
+            <th>Miejsce</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody id="wyniki"></tbody>
+    </table>
+</div>
+
+<div class="card" id="szczegolyCard" style="display:none; margin-top:14px;">
+    <h2>Szczegóły towaru</h2>
+    <div id="szczegolyMsg"></div>
+    <div id="szczegolyTresc"></div>
+</div>
+
+@section Scripts {
+<script>
+    async function szukaj() {
+        const msg = document.getElementById("msg");
+        const tbody = document.getElementById("wyniki");
+        msg.innerHTML = "";
+        tbody.innerHTML = "<tr><td colspan='9'>Ładowanie...</td></tr>";
+        const params = new URLSearchParams({
+            fraza: val("fraza"),
+            sortujPo: val("sortujPo"),
+            malejaco: document.getElementById("malejaco").checked
+        });
+        try {
+            const data = await api("/api/towary/wyszukaj?" + params.toString(), "GET");
+            const wiersze = Array.isArray(data) ? data : data.wyniki;
+            if (!wiersze || wiersze.length === 0) {
+                tbody.innerHTML = "";
+                show(msg, (data.komunikat || "Nie znaleziono towarów."), "info");
+                return;
+            }
+            tbody.innerHTML = wiersze.map(w => `
+            <tr>
+                <td>${w.nazwa}</td>
+                <td>${w.producent}</td>
+                <td>${w.rodzaj}</td>
+                <td>${w.cenaSprzedazyNetto.toFixed(2)} zł</td>
+                <td>${w.marzaProcent != null ? w.marzaProcent.toFixed(1) + "%" : "—"}</td>
+                <td>${w.iloscDostepna}</td>
+                <td>${w.najblizszaDataWaznosci || "—"}</td>
+                <td>${w.miejsceSkladowania || "—"}</td>
+                <td><button type="button" class="szczegoly-btn" data-id="${w.id}">Szczegóły</button></td>
+            </tr>
+        `).join("");
+        } catch (err) {
+            tbody.innerHTML = "";
+            show(msg, err.message, "bad");
+        }
+    }
+
+    async function wczytajProducentowIRodzaje(wybierzProducentaId, wybierzRodzajId) {
+        const [producenci, rodzaje] = await Promise.all([
+            api("/api/towary/producenci", "GET"),
+            api("/api/towary/rodzaje", "GET")
+        ]);
+        const selProducent = document.getElementById("n_producentId");
+        const selRodzaj = document.getElementById("n_rodzajId");
+
+        if (producenci.length === 0) {
+            selProducent.innerHTML = `<option value="">— brak producentów, kliknij „+ Nowy” —</option>`;
+        } else {
+            selProducent.innerHTML = producenci.map(p => `<option value="${p.id}">${p.nazwa}</option>`).join("");
+        }
+
+        if (rodzaje.length === 0) {
+            selRodzaj.innerHTML = `<option value="">— brak rodzajów, kliknij „+ Nowy” —</option>`;
+        } else {
+            selRodzaj.innerHTML = rodzaje.map(r => `<option value="${r.id}">${r.nazwa}</option>`).join("");
+        }
+
+        if (wybierzProducentaId) selProducent.value = wybierzProducentaId;
+        if (wybierzRodzajId) selRodzaj.value = wybierzRodzajId;
+    }
+
+    document.getElementById("btnNowyProducent").addEventListener("click", async () => {
+        const nazwa = prompt("Nazwa nowego producenta:");
+        if (!nazwa) return;
+        const nip = prompt("NIP (dokładnie 10 cyfr):");
+        if (!nip) return;
+        try {
+            const nowy = await api("/api/towary/producenci", "POST", { nazwa, nip });
+            await wczytajProducentowIRodzaje(nowy.id, document.getElementById("n_rodzajId").value);
+        } catch (err) {
+            show(document.getElementById("dodajMsg"), err.message, "bad");
+        }
+    });
+
+    document.getElementById("btnNowyRodzaj").addEventListener("click", async () => {
+        const nazwa = prompt("Nazwa nowego rodzaju:");
+        if (!nazwa) return;
+        try {
+            const nowy = await api("/api/towary/rodzaje", "POST", { nazwa });
+            await wczytajProducentowIRodzaje(document.getElementById("n_producentId").value, nowy.id);
+        } catch (err) {
+            show(document.getElementById("dodajMsg"), err.message, "bad");
+        }
+    });
+
+    document.getElementById("formDodaj").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const msg = document.getElementById("dodajMsg");
+        const producentId = document.getElementById("n_producentId").value;
+        const rodzajId = document.getElementById("n_rodzajId").value;
+        if (!producentId || !rodzajId) {
+            show(msg, "Wybierz producenta i rodzaj (lub dodaj nowy przyciskiem „+ Nowy”).", "bad");
+            return;
+        }
+        try {
+            await api("/api/towary", "POST", {
+                producentId: parseInt(producentId),
+                rodzajId: parseInt(rodzajId),
+                nazwa: val("n_nazwa"),
+                cenaSprzedazyNetto: parseFloat(val("n_cena")),
+                stawkaVat: parseFloat(val("n_vat")),
+                okresWaznosciDni: parseInt(val("n_okres")),
+                minimalnyStan: parseInt(val("n_minStan"))
+            });
+
+            show(msg, "Towar dodany.", "ok");
+            document.getElementById("formDodaj").reset();
+            await wczytajProducentowIRodzaje();
+            szukaj();
+        } catch (err) {
+            show(msg, err.message, "bad");
+        }
+    });
+
+    document.getElementById("szukaj").addEventListener("click", szukaj);
+    document.getElementById("fraza").addEventListener("keydown", e => { if (e.key === "Enter") szukaj(); });
+    wczytajProducentowIRodzaje();
+    szukaj();
+
+    document.getElementById("wyniki").addEventListener("click", async (e) => {
+        const btn = e.target.closest(".szczegoly-btn");
+        if (!btn) return;
+        await pokazSzczegoly(parseInt(btn.dataset.id));
+    });
+
+    async function pokazSzczegoly(id) {
+        const card = document.getElementById("szczegolyCard");
+        const tresc = document.getElementById("szczegolyTresc");
+        const szczegolyMsg = document.getElementById("szczegolyMsg");
+        szczegolyMsg.innerHTML = "";
+        card.style.display = "block";
+        tresc.innerHTML = "Ładowanie...";
+        card.scrollIntoView({ behavior: "smooth" });
+        try {
+            const t = await api("/api/towary/" + id, "GET");
+            const json = JSON.stringify(t);
+            tresc.innerHTML = `
+                <table>
+                    <tr><th>ID</th><td>${t.id}</td></tr>
+                    <tr><th>Nazwa</th><td>${t.nazwa}</td></tr>
+                    <tr><th>Producent</th><td>${t.producent}</td></tr>
+                    <tr><th>Rodzaj</th><td>${t.rodzaj}</td></tr>
+                    <tr><th>Kod kreskowy</th><td>${t.kodKreskowy ?? "—"}</td></tr>
+                    <tr><th>Cena netto</th><td>${t.cenaSprzedazyNetto.toFixed(2)} zł</td></tr>
+                    <tr><th>Stawka VAT</th><td>${t.stawkaVat}%</td></tr>
+                    <tr><th>Marża %</th><td>${t.marzaProcent ?? "—"}</td></tr>
+                    <tr><th>Okres ważności (dni)</th><td>${t.okresWaznosciDni}</td></tr>
+                    <tr><th>Min. stan</th><td>${t.minimalnyStan}</td></tr>
+                    <tr><th>Ilość dostępna</th><td>${t.iloscDostepna}</td></tr>
+                    <tr><th>Najbliższa data ważności</th><td>${t.najblizszaDataWaznosci ?? "—"}</td></tr>
+                    <tr><th>Miejsce</th><td>${t.miejsceSkladowania ?? "—"}</td></tr>
+                </table>
+                <div style="text-align:center; margin-top:16px;">
+                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(json)}" alt="Kod QR towaru" />
+                    <p class="lead" style="margin-top:8px;">Kod QR zawiera pełne dane towaru w formacie JSON.</p>
+                </div>
+            `;
+        } catch (err) {
+            tresc.innerHTML = "";
+            show(szczegolyMsg, err.message, "bad");
+        }
+    }
+</script>
+}

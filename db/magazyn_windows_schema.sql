@@ -1,14 +1,9 @@
-﻿-- =====================================================================
--- System zarządzania magazynem (C#/.NET, Programowanie w środowisku Windows)
--- Schemat PostgreSQL – wyłącznie struktura, bez danych.
--- Wykonanie:  psql -U postgres -d magazyn -f magazyn_windows_schema.sql
--- =====================================================================
+﻿
+
 
 CREATE EXTENSION IF NOT EXISTS btree_gist;  -- potrzebne do zakazu nakładających się blokad
 
--- ---------------------------------------------------------------------
--- 1. Pracownicy i konta (Magazynier / Kierownik magazynu)
--- ---------------------------------------------------------------------
+
 CREATE TABLE pracownik (
                            id                      INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
                            imie                    VARCHAR(60)  NOT NULL,

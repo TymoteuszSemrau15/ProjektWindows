@@ -155,3 +155,47 @@ tr:last-child td { border-bottom: 0; }
 .login-card h1 { font-size: 24px; }
 .login-card .stack { display: flex; flex-direction: column; gap: 12px; }
 .login-card button.primary { width: 100%; margin-top: 4px; padding: 11px 14px; }
+
+:root {
+    --accent-brand: #7c3aed;
+    --accent-brand-soft: rgba(124, 58, 237, .10);
+}
+
+.card h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 16px;
+    margin-bottom: 16px;
+}
+.card h2::before {
+    content: "";
+    width: 4px;
+    height: 16px;
+    border-radius: 3px;
+    background: var(--accent-brand);
+}
+
+input:focus, select:focus, textarea:focus {
+    border-color: var(--accent-brand);
+    box-shadow: 0 0 0 4px var(--accent-brand-soft);
+}
+
+button.primary, .btn.primary {
+    background: linear-gradient(90deg, #7c3aed, #a78bfa);
+    border-color: transparent;
+}
+button.primary:hover { background: linear-gradient(90deg, #6d28d9, #8b5cf6); }
+
+.field-group { position: relative; }
+.inline-add {
+    margin-top: 8px;
+    padding: 12px;
+    background: var(--accent-brand-soft);
+    border: 1px dashed #c4b5fd;
+    border-radius: 10px;
+    display: none;
+}
+.inline-add.open { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
+.inline-add label { min-width: 120px; }
+.inline-add button { white-space: nowrap; }

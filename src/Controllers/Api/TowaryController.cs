@@ -1,5 +1,8 @@
-﻿using System.Collections.Generic;
+﻿﻿using System.Collections.Generic;
+using System.Linq;
 using MagazynProjekt.Models.Dto;
+using MagazynProjekt.Models.Entities;
+using MagazynProjekt.Repositories.Interfaces;
 using MagazynProjekt.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -14,7 +17,16 @@ namespace MagazynProjekt.Controllers.Api;
 public class TowaryController : ControllerBase
 {
     private readonly ITowarService _service;
-    public TowaryController(ITowarService service) => _service = service;
+    private readonly IGenericRepository<Producent> _producenci;
+    private readonly IGenericRepository<RodzajTowaru> _rodzaje;
+
+    public TowaryController(ITowarService service, IGenericRepository<Producent> producenci,
+        IGenericRepository<RodzajTowaru> rodzaje)
+    {
+        _service = service;
+        _producenci = producenci;
+        _rodzaje = rodzaje;
+    }
 
     // UC06
     [HttpGet("wyszukaj")]
@@ -35,6 +47,15 @@ public class TowaryController : ControllerBase
     public async Task<ActionResult<List<EwidencjaWartosciowaWidok>>> EwidencjaWartosciowa() =>
         Ok(await _service.GetEwidencjeWartosciowaAsync());
 
+    
+    [HttpPost]
+    public async Task<ActionResult<object>> Utworz(UtworzTowarRequest request)
+    {
+        var pracownikId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var id = await _service.UtworzAsync(request, pracownikId);
+        return Ok(new { id });
+    }
+
     // UC04 – tylko Kierownik
     [HttpPut("{id:int}/atrybuty")]
     [Authorize(Policy = "Kierownik")]
@@ -43,5 +64,44 @@ public class TowaryController : ControllerBase
         var pracownikId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
         await _service.UstawAtrybutyAsync(id, request, pracownikId);
         return NoContent();
+    }
+
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<TowarSzczegolyWidok>> Szczegoly(int id) =>
+        Ok(await _service.GetSzczegolyAsync(id));
+    
+    // Kartoteka producentów
+    [HttpGet("producenci")]
+    public async Task<ActionResult<List<ProducentWidok>>> Producenci()
+    {
+        var lista = await _producenci.GetAllAsync();
+        return Ok(lista.Select(p => new ProducentWidok(p.Id, p.Nazwa, p.Nip))
+            .OrderBy(p => p.Nazwa).ToList());
+    }
+
+    [HttpPost("producenci")]
+    public async Task<ActionResult<ProducentWidok>> NowyProducent(NowyProducentRequest request)
+    {
+        var producent = new Producent { Nazwa = request.Nazwa.Trim(), Nip = request.Nip.Trim(), Siedziba = request.Siedziba };
+        await _producenci.AddAsync(producent);
+        await _producenci.SaveChangesAsync();
+        return Ok(new ProducentWidok(producent.Id, producent.Nazwa, producent.Nip));
+    }
+
+    // Kartoteka rodzajów towaru
+    [HttpGet("rodzaje")]
+    public async Task<ActionResult<List<RodzajWidok>>> Rodzaje()
+    {
+        var lista = await _rodzaje.GetAllAsync();
+        return Ok(lista.Select(r => new RodzajWidok(r.Id, r.Nazwa)).OrderBy(r => r.Nazwa).ToList());
+    }
+
+    [HttpPost("rodzaje")]
+    public async Task<ActionResult<RodzajWidok>> NowyRodzaj(NowyRodzajRequest request)
+    {
+        var rodzaj = new RodzajTowaru { Nazwa = request.Nazwa.Trim() };
+        await _rodzaje.AddAsync(rodzaj);
+        await _rodzaje.SaveChangesAsync();
+        return Ok(new RodzajWidok(rodzaj.Id, rodzaj.Nazwa));
     }
 }

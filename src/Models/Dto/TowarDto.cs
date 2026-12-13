@@ -11,7 +11,25 @@ public record UstawAtrybutyTowaruRequest(
     decimal CenaSprzedazyNetto,
     decimal StawkaVat,
     int MinimalnyStan,
+    decimal? MarzaProcent,
     string? KodKreskowy);
+
+public record TowarSzczegolyWidok(
+    int Id,
+    string Nazwa,
+    int ProducentId,
+    string Producent,
+    int RodzajId,
+    string Rodzaj,
+    string? KodKreskowy,
+    decimal CenaSprzedazyNetto,
+    decimal StawkaVat,
+    decimal? MarzaProcent,
+    int OkresWaznosciDni,
+    int MinimalnyStan,
+    int IloscDostepna,
+    DateOnly? NajblizszaDataWaznosci,
+    string? MiejsceSkladowania);
 
 public record TowarWyszukanyWidok(
     int Id,
@@ -41,3 +59,20 @@ public record EwidencjaWartosciowaWidok(
     string Poziom,      // "Towar" | "Producent" | "Magazyn"
     string Nazwa,
     decimal WartoscZakupowa);
+    
+    
+public record UtworzTowarRequest(
+    int ProducentId,
+    int RodzajId,
+    string Nazwa,
+    int OkresWaznosciDni,
+    decimal CenaSprzedazyNetto,
+    decimal StawkaVat,
+    int MinimalnyStan,
+    string? KodKreskowy);
+
+public record ProducentWidok(int Id, string Nazwa, string Nip);
+public record NowyProducentRequest(string Nazwa, string Nip, string? Siedziba);
+
+public record RodzajWidok(int Id, string Nazwa);
+public record NowyRodzajRequest(string Nazwa);
