@@ -76,3 +76,5 @@ public record NowyProducentRequest(string Nazwa, string Nip, string? Siedziba);
 
 public record RodzajWidok(int Id, string Nazwa);
 public record NowyRodzajRequest(string Nazwa);
+
+public record UstawWymiaryTowaruRequest(decimal DlugoscCm, decimal SzerokoscCm, decimal WysokoscCm);

@@ -90,8 +90,11 @@ public class AppDbContext : DbContext
             e.Property(x => x.OkresWaznosciDni).HasColumnName("okres_waznosci_dni");
             e.Property(x => x.MinimalnyStan).HasColumnName("minimalny_stan");
             e.Property(x => x.WagaKg).HasColumnName("waga_kg");
-            e.Property(x => x.Gabaryty).HasColumnName("gabaryty");
+            e.Property(x => x.DlugoscCm).HasColumnName("dlugosc_cm");
+            e.Property(x => x.SzerokoscCm).HasColumnName("szerokosc_cm");
+            e.Property(x => x.WysokoscCm).HasColumnName("wysokosc_cm");
             e.Property(x => x.Aktywny).HasColumnName("aktywny");
+            e.Ignore(x => x.ObjetoscJednostkowaCm3); // wyliczane w C#, nie kolumna w bazie
 
             e.HasOne(x => x.Producent).WithMany(p => p.Towary).HasForeignKey(x => x.ProducentId);
             e.HasOne(x => x.Rodzaj).WithMany().HasForeignKey(x => x.RodzajId);
@@ -142,7 +145,11 @@ public class AppDbContext : DbContext
             e.Property(x => x.Id).HasColumnName("id");
             e.Property(x => x.MagazynId).HasColumnName("magazyn_id");
             e.Property(x => x.Kod).HasColumnName("kod");
-            e.Property(x => x.Pojemnosc).HasColumnName("pojemnosc");
+            e.Property(x => x.DlugoscCm).HasColumnName("dlugosc_cm");
+            e.Property(x => x.SzerokoscCm).HasColumnName("szerokosc_cm");
+            e.Property(x => x.WysokoscCm).HasColumnName("wysokosc_cm");
+            e.Ignore(x => x.PojemnoscCm3); // wyliczane w C#, nie kolumna w bazie
+
             e.HasOne(x => x.Magazyn).WithMany(m => m.Miejsca).HasForeignKey(x => x.MagazynId);
             e.HasIndex(x => new { x.MagazynId, x.Kod }).IsUnique();
         });

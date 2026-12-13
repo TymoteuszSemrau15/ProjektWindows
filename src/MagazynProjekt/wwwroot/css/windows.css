@@ -289,3 +289,12 @@ tr:last-child td { border-bottom: 0; }
     padding: 6px 10px;
     color: var(--muted);
 }
+
+button.danger {
+    background: #fff5f5;
+    border-color: #f5c2c2;
+    color: #b42318;
+}
+button.danger:hover {
+    background: #fee2e2;
+}

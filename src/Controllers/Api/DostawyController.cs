@@ -30,14 +30,42 @@ public class DostawyController : ControllerBase
     [HttpGet("{id:int}")]
     public async Task<ActionResult<DostawaWidok>> Get(int id) => Ok(await _service.GetAsync(id));
 
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Edytuj(int id, EdytujDostaweRequest request)
+    {
+        await _service.EdytujAsync(id, request);
+        return NoContent();
+    }
+
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Usun(int id)
+    {
+        await _service.UsunAsync(id);
+        return NoContent();
+    }
+
     [HttpPost("{id:int}/pozycje")]
     public async Task<ActionResult<int>> DodajPozycje(int id, DodajPozycjeDostawyRequest request) =>
         Ok(await _service.DodajPozycjeAsync(id, request));
+
+    [HttpDelete("{id:int}/pozycje/{pozycjaId:int}")]
+    public async Task<IActionResult> UsunPozycje(int id, int pozycjaId)
+    {
+        await _service.UsunPozycjeAsync(id, pozycjaId);
+        return NoContent();
+    }
 
     [HttpPost("{id:int}/przydzial-miejsc")]
     public async Task<IActionResult> PrzydzielMiejsca(int id, PrzydzielMiejsceRequest request)
     {
         await _service.PrzydzielMiejscaAsync(id, request);
+        return NoContent();
+    }
+
+    [HttpPost("{id:int}/pozycje/{pozycjaId:int}/auto-przydzial")]
+    public async Task<IActionResult> AutoPrzydziel(int id, int pozycjaId)
+    {
+        await _service.AutoPrzydzielMiejscaAsync(id, pozycjaId);
         return NoContent();
     }
 
@@ -58,5 +86,5 @@ public class DostawyController : ControllerBase
 
     // Wolne miejsca magazynowe – do przydziału partii
     [HttpGet("miejsca")]
-    public async Task<ActionResult<List<MiejsceWolneWidok>>> Miejsca() => Ok(await _service.GetWolneMiejscaAsync());
+    public async Task<ActionResult<List<MiejsceWidok>>> Miejsca() => Ok(await _service.GetWolneMiejscaAsync());
 }

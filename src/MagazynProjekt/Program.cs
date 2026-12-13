@@ -85,6 +85,7 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IPracownikService, PracownikService>();
 builder.Services.AddScoped<ITowarService, TowarService>();
 builder.Services.AddScoped<IDostawaService, DostawaService>();
+builder.Services.AddScoped<IMiejsceMagazynoweService, MiejsceMagazynoweService>();
 builder.Services.AddScoped<ISprzedazService, SprzedazService>();
 builder.Services.AddScoped<IBlokadaService, BlokadaService>();
 builder.Services.AddScoped<IRaportService, RaportService>();
@@ -133,6 +134,14 @@ try
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.ExecuteSqlRaw("ALTER TABLE pracownik DROP CONSTRAINT IF EXISTS pracownik_rola_check");
     db.Database.ExecuteSqlRaw("ALTER TABLE pracownik ADD CONSTRAINT pracownik_rola_check CHECK (rola IN ('MAGAZYNIER', 'KIEROWNIK', 'ADMIN'))");
+
+    db.Database.ExecuteSqlRaw("ALTER TABLE towar ADD COLUMN IF NOT EXISTS dlugosc_cm NUMERIC NOT NULL DEFAULT 0");
+    db.Database.ExecuteSqlRaw("ALTER TABLE towar ADD COLUMN IF NOT EXISTS szerokosc_cm NUMERIC NOT NULL DEFAULT 0");
+    db.Database.ExecuteSqlRaw("ALTER TABLE towar ADD COLUMN IF NOT EXISTS wysokosc_cm NUMERIC NOT NULL DEFAULT 0");
+    db.Database.ExecuteSqlRaw("ALTER TABLE miejsce_magazynowe DROP COLUMN IF EXISTS pojemnosc");
+    db.Database.ExecuteSqlRaw("ALTER TABLE miejsce_magazynowe ADD COLUMN IF NOT EXISTS dlugosc_cm NUMERIC NOT NULL DEFAULT 0");
+    db.Database.ExecuteSqlRaw("ALTER TABLE miejsce_magazynowe ADD COLUMN IF NOT EXISTS szerokosc_cm NUMERIC NOT NULL DEFAULT 0");
+    db.Database.ExecuteSqlRaw("ALTER TABLE miejsce_magazynowe ADD COLUMN IF NOT EXISTS wysokosc_cm NUMERIC NOT NULL DEFAULT 0");
 
     if (!db.Pracownicy.Any(p => p.Login == "admin"))
     {

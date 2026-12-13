@@ -1,4 +1,4 @@
-﻿@{ ViewData["Title"] = "Dostawy"; }
+﻿﻿@{ ViewData["Title"] = "Dostawy"; }
 <h1>Dostawy</h1>
 <p class="lead">Przyjęcie partii towaru i rozłożenie jej na miejsca magazynowe.</p>
 
@@ -53,27 +53,9 @@
     <div id="szczegolyTresc"></div>
 </div>
 
-<div class="modal-overlay" id="przydzialOverlay">
-    <div class="modal">
-        <div class="modal-head">
-            <h2>Przydział miejsca</h2>
-            <button type="button" class="modal-close" id="btnZamknijPrzydzial" aria-label="Zamknij">&times;</button>
-        </div>
-        <p class="subtle" id="przydzialInfo"></p>
-        <div id="przydzialMsg"></div>
-        <div id="przydzialWiersze"></div>
-        <button type="button" id="btnDodajWiersz" style="margin-top:4px;">+ Dodaj miejsce</button>
-        <div class="modal-actions" style="margin-top:16px;">
-            <button type="button" id="btnAnulujPrzydzial">Anuluj</button>
-            <button class="primary" type="button" id="btnZapiszPrzydzial">Zapisz przydział</button>
-        </div>
-    </div>
-</div>
-
 @section Scripts {
 <script>
     let aktualnaDostawaId = null;
-    let wolneMiejsca = [];
 
     function pill(text, typ) {
         return `<span class="pill pill-${typ}">${text}</span>`;
@@ -87,13 +69,14 @@
         return pill("Oczekuje", "neutral");
     }
 
-    async function wczytajDostawcow(wybierzId) {
-        const sel = document.getElementById("d_dostawcaId");
+    async function wczytajDostawcowDo(selectId, wybierzId) {
+        const sel = document.getElementById(selectId);
         const dostawcy = await api("/api/dostawy/dostawcy", "GET");
         sel.innerHTML = dostawcy.length === 0
             ? `<option value="">— brak dostawców —</option>`
             : dostawcy.map(d => `<option value="${d.id}">${d.nazwa} (NIP ${d.nip})</option>`).join("");
         if (wybierzId) sel.value = wybierzId;
+        return dostawcy;
     }
 
     document.getElementById("btnNowyDostawca").addEventListener("click", async () => {
@@ -103,7 +86,7 @@
         if (!nip) return;
         try {
             const nowy = await api("/api/dostawy/dostawcy", "POST", { nazwa, nip });
-            await wczytajDostawcow(nowy.id);
+            await wczytajDostawcowDo("d_dostawcaId", nowy.id);
         } catch (err) {
             show(document.getElementById("nowaMsg"), err.message, "bad");
         }
@@ -148,7 +131,12 @@
                     <td>${pillStatusDostawy(d.status)}</td>
                     <td>${new Date(d.dataDostawy).toLocaleString("pl-PL")}</td>
                     <td>${d.liczbaPozycji}</td>
-                    <td class="actions-cell"><button type="button" class="otworz-btn" data-id="${d.id}">Otwórz</button></td>
+                    <td class="actions-cell">
+                        <button type="button" class="otworz-btn" data-id="${d.id}">Otwórz</button>
+                        ${d.status === "ROBOCZA"
+                ? `<button type="button" class="usun-dostawe-btn danger" data-id="${d.id}" title="Usuń niezatwierdzoną dostawę">Usuń</button>`
+                : ""}
+                    </td>
                 </tr>
             `).join("");
         } catch (err) {
@@ -156,9 +144,26 @@
         }
     }
 
-    document.getElementById("listaDostaw").addEventListener("click", (e) => {
-        const btn = e.target.closest(".otworz-btn");
-        if (btn) otworzDostawe(parseInt(btn.dataset.id));
+    document.getElementById("listaDostaw").addEventListener("click", async (e) => {
+        const otworzBtn = e.target.closest(".otworz-btn");
+        if (otworzBtn) { otworzDostawe(parseInt(otworzBtn.dataset.id)); return; }
+
+        const usunBtn = e.target.closest(".usun-dostawe-btn");
+        if (usunBtn) {
+            const id = parseInt(usunBtn.dataset.id);
+            if (!confirm("Usunąć tę niezatwierdzoną dostawę wraz ze wszystkimi jej pozycjami? Tej operacji nie można cofnąć.")) return;
+            const msg = document.getElementById("listaMsg");
+            try {
+                await api(`/api/dostawy/${id}`, "DELETE");
+                if (aktualnaDostawaId === id) {
+                    document.getElementById("szczegolyCard").style.display = "none";
+                    aktualnaDostawaId = null;
+                }
+                await odswiezListe();
+            } catch (err) {
+                show(msg, err.message, "bad");
+            }
+        }
     });
 
     async function otworzDostawe(id) {
@@ -190,13 +195,37 @@
                         <td>${p.przydzielonaIlosc} / ${p.ilosc}</td>
                         <td class="actions-cell">
                             ${robocza && p.statusWeryfikacji === "OK" && p.przydzielonaIlosc < p.ilosc
-                                ? `<button type="button" class="przydziel-btn" data-id="${p.id}" data-pozostalo="${p.ilosc - p.przydzielonaIlosc}" data-towar="${p.towar}">Przydziel miejsce</button>`
-                                : ""}
+                    ? `<button type="button" class="auto-przydziel-btn primary" data-id="${p.id}" data-towar="${p.towar}">Przydziel automatycznie</button>`
+                    : ""}
+                            ${robocza
+                    ? `<button type="button" class="usun-pozycje-btn danger" data-id="${p.id}" data-towar="${p.towar}" title="Usuń pozycję">Usuń</button>`
+                    : ""}
                         </td>
                     </tr>
                 `).join("");
 
             tresc.innerHTML = `
+                ${robocza ? `
+                <form id="formEdycjaNaglowka" class="form-grid" style="margin-bottom:16px;">
+                    <label>Dostawca
+                        <select id="e_dostawcaId" required></select>
+                    </label>
+                    <label>Numer rampy
+                        <input id="e_rampa" placeholder="opcjonalnie" value="${d.numerRampy ?? ""}" />
+                    </label>
+                    <label>Kierowca
+                        <input id="e_kierowca" placeholder="opcjonalnie" value="${d.kierowca ?? ""}" />
+                    </label>
+                    <label>Nr pojazdu
+                        <input id="e_pojazd" placeholder="opcjonalnie" value="${d.nrPojazdu ?? ""}" />
+                    </label>
+                    <div class="form-actions">
+                        <button class="primary" type="submit">Zapisz zmiany</button>
+                        <button type="button" id="btnUsunDostawe" class="danger">Usuń dostawę</button>
+                    </div>
+                </form>
+                <div id="edycjaMsg"></div>
+                ` : `
                 <div class="dostawa-meta">
                     <div><strong>Numer dokumentu</strong>${d.numerDokumentu ?? "—"}</div>
                     <div><strong>Dostawca</strong>${d.dostawca}</div>
@@ -205,6 +234,7 @@
                     ${d.kierowca ? `<div><strong>Kierowca</strong>${d.kierowca}</div>` : ""}
                     ${d.nrPojazdu ? `<div><strong>Nr pojazdu</strong>${d.nrPojazdu}</div>` : ""}
                 </div>
+                `}
 
                 <div class="table-wrap">
                     <table>
@@ -244,6 +274,38 @@
             `;
 
             if (robocza) {
+                await wczytajDostawcowDo("e_dostawcaId", d.dostawcaId);
+
+                document.getElementById("formEdycjaNaglowka").addEventListener("submit", async (e) => {
+                    e.preventDefault();
+                    const emsg = document.getElementById("edycjaMsg");
+                    try {
+                        await api(`/api/dostawy/${aktualnaDostawaId}`, "PUT", {
+                            dostawcaId: parseInt(val("e_dostawcaId")),
+                            numerRampy: val("e_rampa") || null,
+                            kierowca: val("e_kierowca") || null,
+                            nrPojazdu: val("e_pojazd") || null,
+                            uwagi: null
+                        });
+                        show(emsg, "Zapisano zmiany.", "ok");
+                        await odswiezListe();
+                    } catch (err) {
+                        show(emsg, err.message, "bad");
+                    }
+                });
+
+                document.getElementById("btnUsunDostawe").addEventListener("click", async () => {
+                    if (!confirm("Usunąć tę niezatwierdzoną dostawę wraz ze wszystkimi jej pozycjami? Tej operacji nie można cofnąć.")) return;
+                    try {
+                        await api(`/api/dostawy/${aktualnaDostawaId}`, "DELETE");
+                        document.getElementById("szczegolyCard").style.display = "none";
+                        aktualnaDostawaId = null;
+                        await odswiezListe();
+                    } catch (err) {
+                        show(document.getElementById("edycjaMsg"), err.message, "bad");
+                    }
+                });
+
                 const selTowar = document.getElementById("p_towarId");
                 const towary = await api("/api/towary/wyszukaj", "GET");
                 const lista = Array.isArray(towary) ? towary : towary.wyniki;
@@ -284,70 +346,38 @@
         }
     }
 
-    document.getElementById("szczegolyTresc").addEventListener("click", (e) => {
-        const btn = e.target.closest(".przydziel-btn");
-        if (btn) otworzPrzydzial(parseInt(btn.dataset.id), parseInt(btn.dataset.pozostalo), btn.dataset.towar);
-    });
+    document.getElementById("szczegolyTresc").addEventListener("click", async (e) => {
+        const autoBtn = e.target.closest(".auto-przydziel-btn");
+        if (autoBtn) {
+            const pozycjaId = parseInt(autoBtn.dataset.id);
+            const msg = document.getElementById("szczegolyMsg");
+            autoBtn.disabled = true;
+            autoBtn.textContent = "Przydzielam...";
+            try {
+                await api(`/api/dostawy/${aktualnaDostawaId}/pozycje/${pozycjaId}/auto-przydzial`, "POST");
+                await renderSzczegoly();
+            } catch (err) {
+                show(msg, err.message, "bad");
+                await renderSzczegoly();
+            }
+            return;
+        }
 
-    // ---- Modal przydziału miejsc ----
-    const przydzialOverlay = document.getElementById("przydzialOverlay");
-    let pozycjaDoPrzydzialu = null;
-    let pozostaloDoPrzydzialu = 0;
-
-    async function otworzPrzydzial(pozycjaId, pozostalo, towar) {
-        pozycjaDoPrzydzialu = pozycjaId;
-        pozostaloDoPrzydzialu = pozostalo;
-        document.getElementById("przydzialInfo").textContent =
-            `${towar} — do przydzielenia: ${pozostalo} szt.`;
-        document.getElementById("przydzialMsg").innerHTML = "";
-        wolneMiejsca = await api("/api/dostawy/miejsca", "GET");
-        document.getElementById("przydzialWiersze").innerHTML = "";
-        dodajWierszMiejsca();
-        przydzialOverlay.classList.add("open");
-    }
-
-    function dodajWierszMiejsca() {
-        const opcje = wolneMiejsca.map(m => `<option value="${m.id}">${m.magazyn} / ${m.kod} (wolne: ${m.wolne})</option>`).join("");
-        const wiersz = document.createElement("div");
-        wiersz.className = "miejsce-row";
-        wiersz.innerHTML = `
-            <select class="m_miejsceId">${opcje}</select>
-            <input class="m_ilosc" type="number" min="1" placeholder="ilość" />
-            <button type="button" class="usun-wiersz" title="Usuń wiersz">&times;</button>
-        `;
-        wiersz.querySelector(".usun-wiersz").addEventListener("click", () => wiersz.remove());
-        document.getElementById("przydzialWiersze").appendChild(wiersz);
-    }
-
-    document.getElementById("btnDodajWiersz").addEventListener("click", dodajWierszMiejsca);
-
-    function zamknijPrzydzial() { przydzialOverlay.classList.remove("open"); }
-    document.getElementById("btnZamknijPrzydzial").addEventListener("click", zamknijPrzydzial);
-    document.getElementById("btnAnulujPrzydzial").addEventListener("click", zamknijPrzydzial);
-    przydzialOverlay.addEventListener("click", (e) => { if (e.target === przydzialOverlay) zamknijPrzydzial(); });
-
-    document.getElementById("btnZapiszPrzydzial").addEventListener("click", async () => {
-        const msg = document.getElementById("przydzialMsg");
-        const przydzialy = Array.from(document.querySelectorAll("#przydzialWiersze .miejsce-row")).map(w => ({
-            miejsceId: parseInt(w.querySelector(".m_miejsceId").value),
-            ilosc: parseInt(w.querySelector(".m_ilosc").value || "0")
-        })).filter(p => p.ilosc > 0);
-
-        if (przydzialy.length === 0) { show(msg, "Podaj przynajmniej jedną ilość.", "bad"); return; }
-
-        try {
-            await api(`/api/dostawy/${aktualnaDostawaId}/przydzial-miejsc`, "POST", {
-                pozycjaDostawyId: pozycjaDoPrzydzialu,
-                przydzialy
-            });
-            zamknijPrzydzial();
-            await renderSzczegoly();
-        } catch (err) {
-            show(msg, err.message, "bad");
+        const usunPozycjeBtn = e.target.closest(".usun-pozycje-btn");
+        if (usunPozycjeBtn) {
+            const pozycjaId = parseInt(usunPozycjeBtn.dataset.id);
+            if (!confirm(`Usunąć pozycję „${usunPozycjeBtn.dataset.towar}” z dostawy?`)) return;
+            const msg = document.getElementById("szczegolyMsg");
+            try {
+                await api(`/api/dostawy/${aktualnaDostawaId}/pozycje/${pozycjaId}`, "DELETE");
+                await renderSzczegoly();
+            } catch (err) {
+                show(msg, err.message, "bad");
+            }
         }
     });
 
-    wczytajDostawcow();
+    wczytajDostawcowDo("d_dostawcaId");
     odswiezListe();
 </script>
 }

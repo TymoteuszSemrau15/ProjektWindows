@@ -261,3 +261,14 @@ CREATE TRIGGER trg_dziennik_niezmienny
 CREATE TRIGGER trg_faktura_niezmienna
     BEFORE UPDATE OR DELETE ON faktura
     FOR EACH ROW EXECUTE FUNCTION blokuj_zmiany();
+
+
+
+ALTER TABLE towar ADD COLUMN dlugosc_cm NUMERIC NOT NULL DEFAULT 0;
+ALTER TABLE towar ADD COLUMN szerokosc_cm NUMERIC NOT NULL DEFAULT 0;
+ALTER TABLE towar ADD COLUMN wysokosc_cm NUMERIC NOT NULL DEFAULT 0;
+
+ALTER TABLE miejsce_magazynowe DROP COLUMN pojemnosc;
+ALTER TABLE miejsce_magazynowe ADD COLUMN dlugosc_cm NUMERIC NOT NULL DEFAULT 0;
+ALTER TABLE miejsce_magazynowe ADD COLUMN szerokosc_cm NUMERIC NOT NULL DEFAULT 0;
+ALTER TABLE miejsce_magazynowe ADD COLUMN wysokosc_cm NUMERIC NOT NULL DEFAULT 0;

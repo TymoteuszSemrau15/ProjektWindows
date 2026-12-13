@@ -5,6 +5,8 @@ namespace MagazynProjekt.Models.Dto;
 
 public record UtworzDostaweRequest(int DostawcaId, string? NumerRampy, string? Kierowca, string? NrPojazdu);
 
+public record EdytujDostaweRequest(int DostawcaId, string? NumerRampy, string? Kierowca, string? NrPojazdu, string? Uwagi);
+
 public record DodajPozycjeDostawyRequest(int TowarId, int Ilosc, DateOnly DataProdukcji, decimal CenaZakupu);
 
 public record PrzydzielMiejsceRequest(int PozycjaDostawyId, List<PrzydzialMiejscaDto> Przydzialy);
@@ -46,5 +48,3 @@ public record DostawaListaWidok(
 
 public record DostawcaWidok(int Id, string Nazwa, string Nip);
 public record NowyDostawcaRequest(string Nazwa, string Nip, string? Adres, string? Telefon, string? Email);
-
-public record MiejsceWolneWidok(int Id, string Kod, string Magazyn, int Pojemnosc, int Zajete, int Wolne);

@@ -1,4 +1,7 @@
-﻿using System.Collections.Generic;
+﻿// Models/Entities/Towar.cs
+
+using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace MagazynProjekt.Models.Entities;
 
@@ -17,8 +20,16 @@ public class Towar
     public int OkresWaznosciDni { get; set; }
     public int MinimalnyStan { get; set; }
     public decimal? WagaKg { get; set; }
-    public string? Gabaryty { get; set; }
     public bool Aktywny { get; set; } = true;
+
+    // --- NOWE: wymiary pojedynczej sztuki towaru (cm) ---
+    public decimal DlugoscCm { get; set; }
+    public decimal SzerokoscCm { get; set; }
+    public decimal WysokoscCm { get; set; }
+
+    // Objętość jednej sztuki — wyliczana, nie zapisywana w bazie
+    [NotMapped]
+    public decimal ObjetoscJednostkowaCm3 => DlugoscCm * SzerokoscCm * WysokoscCm;
 
     public ICollection<Partia> Partie { get; set; } = new List<Partia>();
     public ICollection<Blokada> Blokady { get; set; } = new List<Blokada>();

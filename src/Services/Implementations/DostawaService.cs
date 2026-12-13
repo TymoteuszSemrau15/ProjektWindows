@@ -7,6 +7,7 @@ using MagazynProjekt.Models.Dto;
 using MagazynProjekt.Models.Entities;
 using MagazynProjekt.Models.Enums;
 using MagazynProjekt.Repositories.Interfaces;
+using MagazynProjekt.Services.Algorithms;
 using MagazynProjekt.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -64,6 +65,49 @@ public class DostawaService : IDostawaService
         return dostawa.Id;
     }
 
+    // ---- Edycja nagłówka dostawy roboczej ----
+    public async Task EdytujAsync(int dostawaId, EdytujDostaweRequest request)
+    {
+        var dostawa = await _dostawy.GetByIdAsync(dostawaId)
+            ?? throw new NotFoundException("Nie znaleziono dostawy.");
+        if (dostawa.Status != StatusDostawy.ROBOCZA)
+            throw new ConflictException("Zatwierdzonej dostawy nie można edytować.");
+
+        if (await _dostawcy.GetByIdAsync(request.DostawcaId) is null)
+            throw new ValidationException("Podany dostawca nie istnieje.");
+
+        dostawa.DostawcaId = request.DostawcaId;
+        dostawa.NumerRampy = request.NumerRampy;
+        dostawa.Kierowca = request.Kierowca;
+        dostawa.NrPojazdu = request.NrPojazdu;
+        dostawa.Uwagi = request.Uwagi;
+
+        await _dostawy.SaveChangesAsync();
+    }
+
+    // ---- Usunięcie całej dostawy roboczej (kaskadowo: pozycje -> partie -> stany) ----
+    public async Task UsunAsync(int dostawaId)
+    {
+        var dostawa = await _dostawy.GetZPozycjamiAsync(dostawaId)
+            ?? throw new NotFoundException("Nie znaleziono dostawy.");
+        if (dostawa.Status != StatusDostawy.ROBOCZA)
+            throw new ConflictException("Zatwierdzonej dostawy nie można usunąć.");
+
+        foreach (var pozycja in dostawa.Pozycje)
+        {
+            if (pozycja.Partia is not null)
+            {
+                foreach (var stan in pozycja.Partia.Stany.ToList())
+                    _stany.Remove(stan);
+                _partie.Remove(pozycja.Partia);
+            }
+            _pozycjeDostawy.Remove(pozycja);
+        }
+
+        _dostawy.Remove(dostawa);
+        await _dostawy.SaveChangesAsync();
+    }
+
     // ---- UC05 krok 3-4: dodanie i weryfikacja pozycji ----
     public async Task<int> DodajPozycjeAsync(int dostawaId, DodajPozycjeDostawyRequest request)
     {
@@ -113,7 +157,72 @@ public class DostawaService : IDostawaService
         return pozycja.Id;
     }
 
-    // ---- UC05 krok 5: przydział partii na miejsca (jedna partia -> wiele miejsc) ----
+    // ---- Usunięcie pojedynczej pozycji z dostawy roboczej ----
+    public async Task UsunPozycjeAsync(int dostawaId, int pozycjaId)
+    {
+        var dostawa = await _dostawy.GetByIdAsync(dostawaId)
+            ?? throw new NotFoundException("Nie znaleziono dostawy.");
+        if (dostawa.Status != StatusDostawy.ROBOCZA)
+            throw new ConflictException("Zatwierdzonej dostawy nie można edytować.");
+
+        var pozycja = await _pozycjeDostawy.GetByIdAsync(pozycjaId)
+            ?? throw new NotFoundException("Nie znaleziono pozycji dostawy.");
+        if (pozycja.DostawaId != dostawaId)
+            throw new ValidationException("Pozycja nie należy do tej dostawy.");
+
+        var partia = (await _partie.FindAsync(p => p.PozycjaDostawyId == pozycja.Id)).FirstOrDefault();
+        if (partia is not null)
+        {
+            var stany = await _stany.FindAsync(s => s.PartiaId == partia.Id);
+            foreach (var stan in stany)
+                _stany.Remove(stan);
+            _partie.Remove(partia);
+        }
+
+        _pozycjeDostawy.Remove(pozycja);
+        await _pozycjeDostawy.SaveChangesAsync();
+    }
+
+    // ---- Automatyczny przydział wg objętości ----
+    public async Task AutoPrzydzielMiejscaAsync(int dostawaId, int pozycjaDostawyId)
+    {
+        var dostawa = await _dostawy.GetByIdAsync(dostawaId)
+            ?? throw new NotFoundException("Nie znaleziono dostawy.");
+        if (dostawa.Status != StatusDostawy.ROBOCZA)
+            throw new ConflictException("Zatwierdzonej dostawy nie można edytować.");
+
+        var pozycja = await _pozycjeDostawy.GetByIdAsync(pozycjaDostawyId)
+            ?? throw new NotFoundException("Nie znaleziono pozycji dostawy.");
+        if (pozycja.DostawaId != dostawaId)
+            throw new ValidationException("Pozycja nie należy do tej dostawy.");
+        if (pozycja.StatusWeryfikacji != StatusWeryfikacjiPozycji.OK)
+            throw new ConflictException("Pozycja musi mieć status OK przed przydziałem miejsc.");
+
+        var towar = (await _towary.GetByIdAsync(pozycja.TowarId))!;
+
+        var jużPrzydzielone = (await _stany.FindAsync(s => s.Partia.PozycjaDostawyId == pozycja.Id)).Sum(s => s.Ilosc);
+        var doPrzydzielenia = pozycja.Ilosc - jużPrzydzielone;
+        if (doPrzydzielenia <= 0)
+            throw new ConflictException("Pozycja ma już w pełni przydzielone miejsce.");
+
+        var miejsca = await _miejsca.Query()
+            .Include(m => m.Stany).ThenInclude(s => s.Partia).ThenInclude(p => p.Towar)
+            .ToListAsync();
+
+        var wolne = miejsca.Select(m => new WolneMiejsce(
+            m.Id,
+            m.PojemnoscCm3 - m.Stany.Sum(s => s.Ilosc * s.Partia.Towar.ObjetoscJednostkowaCm3)));
+
+        var plan = MiejsceAllocator.Zaplanuj(doPrzydzielenia, towar.ObjetoscJednostkowaCm3, wolne);
+
+        var request = new PrzydzielMiejsceRequest(
+            pozycja.Id,
+            plan.Select(p => new PrzydzialMiejscaDto(p.MiejsceId, p.Ilosc)).ToList());
+
+        await PrzydzielMiejscaAsync(dostawaId, request);
+    }
+
+    // ---- UC05 krok 5: przydział partii na miejsca (ręczny, liczony objętościowo) ----
     public async Task PrzydzielMiejscaAsync(int dostawaId, PrzydzielMiejsceRequest request)
     {
         var dostawa = await _dostawy.GetByIdAsync(dostawaId)
@@ -128,6 +237,8 @@ public class DostawaService : IDostawaService
         if (pozycja.StatusWeryfikacji != StatusWeryfikacjiPozycji.OK)
             throw new ConflictException("Pozycja musi mieć status OK przed przydziałem miejsc.");
 
+        var towar = (await _towary.GetByIdAsync(pozycja.TowarId))!;
+
         var jużPrzydzielone = (await _stany.FindAsync(s => s.Partia.PozycjaDostawyId == pozycja.Id)).Sum(s => s.Ilosc);
         var sumaNowegoPrzydzialu = request.Przydzialy.Sum(p => p.Ilosc);
         if (jużPrzydzielone + sumaNowegoPrzydzialu != pozycja.Ilosc)
@@ -140,16 +251,18 @@ public class DostawaService : IDostawaService
             var miejsce = await _miejsca.GetByIdAsync(przydzial.MiejsceId)
                 ?? throw new NotFoundException($"Nie znaleziono miejsca magazynowego {przydzial.MiejsceId}.");
 
-            var zajete = (await _stany.FindAsync(s => s.MiejsceId == miejsce.Id)).Sum(s => s.Ilosc);
-            if (zajete + przydzial.Ilosc > miejsce.Pojemnosc)
+            var zajeteCm3 = (await _stany.FindAsync(s => s.MiejsceId == miejsce.Id))
+                .Sum(s => s.Ilosc * towar.ObjetoscJednostkowaCm3);
+            var potrzebneCm3 = przydzial.Ilosc * towar.ObjetoscJednostkowaCm3;
+
+            if (zajeteCm3 + potrzebneCm3 > miejsce.PojemnoscCm3)
                 throw new ConflictException(
-                    $"Brak wolnego miejsca w {miejsce.Kod}: wolne {miejsce.Pojemnosc - zajete}, żądane {przydzial.Ilosc}.");
+                    $"Brak wolnej przestrzeni w {miejsce.Kod}: wolne {miejsce.PojemnoscCm3 - zajeteCm3} cm³, żądane {potrzebneCm3} cm³.");
         }
 
         var partia = (await _partie.FindAsync(p => p.PozycjaDostawyId == pozycja.Id)).FirstOrDefault();
         if (partia is null)
         {
-            var towar = (await _towary.GetByIdAsync(pozycja.TowarId))!;
             partia = new Partia
             {
                 TowarId = pozycja.TowarId,
@@ -271,13 +384,17 @@ public class DostawaService : IDostawaService
         return new DostawcaWidok(dostawca.Id, dostawca.Nazwa, dostawca.Nip);
     }
 
-    public async Task<List<MiejsceWolneWidok>> GetWolneMiejscaAsync()
+    public async Task<List<MiejsceWidok>> GetWolneMiejscaAsync()
     {
-        var miejsca = await _miejsca.Query().Include(m => m.Magazyn).Include(m => m.Stany).ToListAsync();
+        var miejsca = await _miejsca.Query()
+            .Include(m => m.Magazyn)
+            .Include(m => m.Stany).ThenInclude(s => s.Partia).ThenInclude(p => p.Towar)
+            .ToListAsync();
+
         return miejsca.Select(m =>
         {
-            var zajete = m.Stany.Sum(s => s.Ilosc);
-            return new MiejsceWolneWidok(m.Id, m.Kod, m.Magazyn.Nazwa, m.Pojemnosc, zajete, m.Pojemnosc - zajete);
+            var zajete = m.Stany.Sum(s => s.Ilosc * s.Partia.Towar.ObjetoscJednostkowaCm3);
+            return new MiejsceWidok(m.Id, m.Kod, m.Magazyn.Nazwa, m.PojemnoscCm3, zajete, m.PojemnoscCm3 - zajete);
         }).OrderBy(m => m.Magazyn).ThenBy(m => m.Kod).ToList();
     }
 }
