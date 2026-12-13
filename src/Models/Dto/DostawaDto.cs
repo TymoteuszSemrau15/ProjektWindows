@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace MagazynProjekt.Models.Dto;
 
-public record UtworzDostaweRequest(int DostawcaId, int PracownikId, string? NumerRampy, string? Kierowca, string? NrPojazdu);
+public record UtworzDostaweRequest(int DostawcaId, string? NumerRampy, string? Kierowca, string? NrPojazdu);
 
 public record DodajPozycjeDostawyRequest(int TowarId, int Ilosc, DateOnly DataProdukcji, decimal CenaZakupu);
 
@@ -16,16 +16,35 @@ public record ZatwierdzDostaweRequest(string? NumerFakturyProforma);
 public record DostawaWidok(
     int Id,
     string? NumerDokumentu,
+    int DostawcaId,
     string Dostawca,
     string Status,
     DateTimeOffset DataDostawy,
+    string? NumerRampy,
+    string? Kierowca,
+    string? NrPojazdu,
     List<PozycjaDostawyWidok> Pozycje);
 
 public record PozycjaDostawyWidok(
     int Id,
+    int TowarId,
     string Towar,
     int Ilosc,
     DateOnly DataProdukcji,
     decimal CenaZakupu,
     string StatusWeryfikacji,
-    string? UwagiWeryfikacji);
+    string? UwagiWeryfikacji,
+    int PrzydzielonaIlosc);
+
+public record DostawaListaWidok(
+    int Id,
+    string? NumerDokumentu,
+    string Dostawca,
+    string Status,
+    DateTimeOffset DataDostawy,
+    int LiczbaPozycji);
+
+public record DostawcaWidok(int Id, string Nazwa, string Nip);
+public record NowyDostawcaRequest(string Nazwa, string Nip, string? Adres, string? Telefon, string? Email);
+
+public record MiejsceWolneWidok(int Id, string Kod, string Magazyn, int Pojemnosc, int Zajete, int Wolne);

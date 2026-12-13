@@ -17,7 +17,14 @@ public class DostawaRepository : GenericRepository<Dostawa>, IDostawaRepository
     public async Task<Dostawa?> GetZPozycjamiAsync(int id) =>
         await Set.Include(d => d.Dostawca)
             .Include(d => d.Pozycje).ThenInclude(p => p.Towar)
+            .Include(d => d.Pozycje).ThenInclude(p => p.Partia).ThenInclude(partia => partia!.Stany)
             .FirstOrDefaultAsync(d => d.Id == id);
+
+    public async Task<List<Dostawa>> GetWszystkieAsync() =>
+        await Set.Include(d => d.Dostawca)
+            .Include(d => d.Pozycje)
+            .OrderByDescending(d => d.DataDostawy)
+            .ToListAsync();
 
     public async Task<List<Dostawa>> GetZatwierdzoneWOkresieAsync(DateOnly od, DateOnly dol)
     {

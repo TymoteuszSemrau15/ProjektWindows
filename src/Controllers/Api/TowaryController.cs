@@ -28,7 +28,7 @@ public class TowaryController : ControllerBase
         _rodzaje = rodzaje;
     }
 
-    // UC06
+    
     [HttpGet("wyszukaj")]
     public async Task<ActionResult<List<TowarWyszukanyWidok>>> Wyszukaj(
         [FromQuery] string? fraza, [FromQuery] string sortujPo = "nazwa", [FromQuery] bool malejaco = false)
@@ -38,7 +38,7 @@ public class TowaryController : ControllerBase
         return Ok(wynik);
     }
 
-    // UC03
+    
     [HttpGet("ewidencja/ilosciowa")]
     public async Task<ActionResult<List<EwidencjaIlosciowaWidok>>> EwidencjaIlosciowa() =>
         Ok(await _service.GetEwidencjeIlosciowaAsync());
@@ -47,16 +47,16 @@ public class TowaryController : ControllerBase
     public async Task<ActionResult<List<EwidencjaWartosciowaWidok>>> EwidencjaWartosciowa() =>
         Ok(await _service.GetEwidencjeWartosciowaAsync());
 
-    
+
     [HttpPost]
-    public async Task<ActionResult<object>> Utworz(UtworzTowarRequest request)
+    public async Task<ActionResult<UtworzonyTowarWidok>> Utworz(UtworzTowarRequest request)
     {
         var pracownikId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        var id = await _service.UtworzAsync(request, pracownikId);
-        return Ok(new { id });
+        var wynik = await _service.UtworzAsync(request, pracownikId);
+        return Ok(wynik);
     }
 
-    // UC04 – tylko Kierownik
+   
     [HttpPut("{id:int}/atrybuty")]
     [Authorize(Policy = "Kierownik")]
     public async Task<IActionResult> UstawAtrybuty(int id, UstawAtrybutyTowaruRequest request)
@@ -66,11 +66,20 @@ public class TowaryController : ControllerBase
         return NoContent();
     }
 
+    [HttpDelete("{id:int}")]
+    [Authorize(Policy = "Kierownik")]
+    public async Task<IActionResult> Usun(int id)
+    {
+        var pracownikId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        await _service.DeaktywujAsync(id, pracownikId);
+        return NoContent();
+    }
+
     [HttpGet("{id:int}")]
     public async Task<ActionResult<TowarSzczegolyWidok>> Szczegoly(int id) =>
         Ok(await _service.GetSzczegolyAsync(id));
+
     
-    // Kartoteka producentów
     [HttpGet("producenci")]
     public async Task<ActionResult<List<ProducentWidok>>> Producenci()
     {
@@ -88,7 +97,7 @@ public class TowaryController : ControllerBase
         return Ok(new ProducentWidok(producent.Id, producent.Nazwa, producent.Nip));
     }
 
-    // Kartoteka rodzajów towaru
+   
     [HttpGet("rodzaje")]
     public async Task<ActionResult<List<RodzajWidok>>> Rodzaje()
     {

@@ -27,29 +27,43 @@ public class TowarService : ITowarService
     public async Task UstawAtrybutyAsync(int towarId, UstawAtrybutyTowaruRequest request, int pracownikId)
     {
         var towar = await _towary.GetByIdAsync(towarId)
-            ?? throw new NotFoundException("Nie znaleziono towaru.");
+                    ?? throw new NotFoundException("Nie znaleziono towaru.");
 
         if (await _producenci.GetByIdAsync(request.ProducentId) is null)
             throw new ValidationException("Podany producent nie istnieje – należy najpierw dodać go do kartoteki.");
 
-        if (request.DataProdukcji > DateOnly.FromDateTime(DateTime.UtcNow))
-            throw new ValidationException("Data produkcji nie może być z przyszłości.");
+        if (string.IsNullOrWhiteSpace(request.Nazwa))
+            throw new ValidationException("Nazwa towaru jest wymagana.");
 
         towar.ProducentId = request.ProducentId;
         towar.RodzajId = request.RodzajId;
-        towar.Nazwa = request.Nazwa;
+        towar.Nazwa = request.Nazwa.Trim();
         towar.OkresWaznosciDni = request.OkresWaznosciDni;
         towar.CenaSprzedazyNetto = request.CenaSprzedazyNetto;
         towar.StawkaVat = request.StawkaVat;
         towar.MinimalnyStan = request.MinimalnyStan;
-        towar.KodKreskowy = request.KodKreskowy;
         towar.MarzaProcent = request.MarzaProcent;
+        // KodKreskowy celowo nietykany – ustawiany tylko raz, przy tworzeniu towaru.
 
         await _towary.SaveChangesAsync();
         await _dziennik.ZapiszAsync(pracownikId, "AKTUALIZACJA_ATRYBUTOW_TOWARU", "towar", towar.Id);
     }
 
-    public async Task<int> UtworzAsync(UtworzTowarRequest request, int pracownikId)
+    public async Task DeaktywujAsync(int towarId, int pracownikId)
+    {
+        var towar = await _towary.GetByIdAsync(towarId)
+            ?? throw new NotFoundException("Nie znaleziono towaru.");
+
+        if (!towar.Aktywny)
+            throw new ValidationException("Ten towar jest już nieaktywny.");
+
+        towar.Aktywny = false;
+
+        await _towary.SaveChangesAsync();
+        await _dziennik.ZapiszAsync(pracownikId, "DEZAKTYWACJA_TOWARU", "towar", towar.Id);
+    }
+
+    public async Task<UtworzonyTowarWidok> UtworzAsync(UtworzTowarRequest request, int pracownikId)
     {
         if (await _producenci.GetByIdAsync(request.ProducentId) is null)
             throw new ValidationException("Podany producent nie istnieje.");
@@ -66,14 +80,19 @@ public class TowarService : ITowarService
             CenaSprzedazyNetto = request.CenaSprzedazyNetto,
             StawkaVat = request.StawkaVat,
             MinimalnyStan = request.MinimalnyStan,
-            KodKreskowy = string.IsNullOrWhiteSpace(request.KodKreskowy) ? null : request.KodKreskowy.Trim(),
+            MarzaProcent = request.MarzaProcent,
             Aktywny = true
         };
 
         await _towary.AddAsync(towar);
         await _towary.SaveChangesAsync();
+
+        // Kod kreskowy nadawany automatycznie – dopiero teraz znamy Id towaru.
+        towar.KodKreskowy = $"TW{towar.Id:D6}";
+        await _towary.SaveChangesAsync();
+
         await _dziennik.ZapiszAsync(pracownikId, "UTWORZENIE_TOWARU", "towar", towar.Id);
-        return towar.Id;
+        return new UtworzonyTowarWidok(towar.Id, towar.KodKreskowy);
     }
 
     public async Task<TowarSzczegolyWidok> GetSzczegolyAsync(int towarId)
@@ -98,18 +117,17 @@ public class TowarService : ITowarService
             t.KodKreskowy, t.CenaSprzedazyNetto, t.StawkaVat, t.MarzaProcent,
             t.OkresWaznosciDni, t.MinimalnyStan, iloscDostepna, najblizszaWaznosc, miejsce);
     }
-    
-    
+
+
     public async Task<List<TowarWyszukanyWidok>> WyszukajAsync(KryteriaWyszukiwaniaTowaru k)
     {
-        var query = _towary.QueryZPowiazaniami().AsQueryable();
+        var query = _towary.QueryZPowiazaniami().Where(t => t.Aktywny).AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(k.Fraza))
         {
             var fraza = k.Fraza.Trim().ToLower();
             query = query.Where(t => t.Nazwa.ToLower().Contains(fraza)
-                                   || t.Producent.Nazwa.ToLower().Contains(fraza)
-                                   || (t.KodKreskowy != null && t.KodKreskowy.Contains(fraza)));
+                                   || t.Producent.Nazwa.ToLower().Contains(fraza));
         }
 
         var lista = query.ToList(); // materializacja – reszta liczona w pamięci (stan dostępny, data ważności)
@@ -148,7 +166,7 @@ public class TowarService : ITowarService
 
     public async Task<List<EwidencjaIlosciowaWidok>> GetEwidencjeIlosciowaAsync()
     {
-        var towary = _towary.QueryZPowiazaniami().ToList();
+        var towary = _towary.QueryZPowiazaniami().Where(t => t.Aktywny).ToList();
         var dzisiaj = DateOnly.FromDateTime(DateTime.UtcNow);
 
         return towary.Select(t =>
@@ -163,10 +181,10 @@ public class TowarService : ITowarService
         }).ToList();
     }
 
-    
+
     public async Task<List<EwidencjaWartosciowaWidok>> GetEwidencjeWartosciowaAsync()
     {
-        var towary = _towary.QueryZPowiazaniami().ToList();
+        var towary = _towary.QueryZPowiazaniami().Where(t => t.Aktywny).ToList();
         var wynik = new List<EwidencjaWartosciowaWidok>();
 
         foreach (var t in towary)

@@ -1,4 +1,5 @@
-﻿using MagazynProjekt.Models.Dto;
+﻿using System.Collections.Generic;
+using MagazynProjekt.Models.Dto;
 using MagazynProjekt.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,10 +16,14 @@ public class DostawyController : ControllerBase
     private readonly IDostawaService _service;
     public DostawyController(IDostawaService service) => _service = service;
 
+    [HttpGet]
+    public async Task<ActionResult<List<DostawaListaWidok>>> Lista() => Ok(await _service.ListujAsync());
+
     [HttpPost]
     public async Task<ActionResult<int>> Utworz(UtworzDostaweRequest request)
     {
-        var id = await _service.UtworzDostaweAsync(request);
+        var pracownikId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var id = await _service.UtworzDostaweAsync(request, pracownikId);
         return CreatedAtAction(nameof(Get), new { id }, id);
     }
 
@@ -42,4 +47,16 @@ public class DostawyController : ControllerBase
         var pracownikId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
         return Ok(await _service.ZatwierdzAsync(id, request, pracownikId));
     }
+
+    // Kartoteka dostawców
+    [HttpGet("dostawcy")]
+    public async Task<ActionResult<List<DostawcaWidok>>> Dostawcy() => Ok(await _service.GetDostawcyAsync());
+
+    [HttpPost("dostawcy")]
+    public async Task<ActionResult<DostawcaWidok>> NowyDostawca(NowyDostawcaRequest request) =>
+        Ok(await _service.NowyDostawcaAsync(request));
+
+    // Wolne miejsca magazynowe – do przydziału partii
+    [HttpGet("miejsca")]
+    public async Task<ActionResult<List<MiejsceWolneWidok>>> Miejsca() => Ok(await _service.GetWolneMiejscaAsync());
 }

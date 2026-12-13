@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Linq;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using MagazynProjekt.Exceptions;
 using MagazynProjekt.Models.Dto;
@@ -7,12 +8,14 @@ using MagazynProjekt.Models.Entities;
 using MagazynProjekt.Models.Enums;
 using MagazynProjekt.Repositories.Interfaces;
 using MagazynProjekt.Services.Interfaces;
+using Microsoft.EntityFrameworkCore;
 
 namespace MagazynProjekt.Services.Implementations;
 
 public class DostawaService : IDostawaService
 {
     private readonly IDostawaRepository _dostawy;
+    private readonly IGenericRepository<Dostawca> _dostawcy;
     private readonly IGenericRepository<Towar> _towary;
     private readonly IGenericRepository<PozycjaDostawy> _pozycjeDostawy;
     private readonly IGenericRepository<MiejsceMagazynowe> _miejsca;
@@ -22,6 +25,7 @@ public class DostawaService : IDostawaService
 
     public DostawaService(
         IDostawaRepository dostawy,
+        IGenericRepository<Dostawca> dostawcy,
         IGenericRepository<Towar> towary,
         IGenericRepository<PozycjaDostawy> pozycjeDostawy,
         IGenericRepository<MiejsceMagazynowe> miejsca,
@@ -30,6 +34,7 @@ public class DostawaService : IDostawaService
         IDziennikOperacjiRepository dziennik)
     {
         _dostawy = dostawy;
+        _dostawcy = dostawcy;
         _towary = towary;
         _pozycjeDostawy = pozycjeDostawy;
         _miejsca = miejsca;
@@ -39,12 +44,15 @@ public class DostawaService : IDostawaService
     }
 
     // ---- UC05 krok 1: utworzenie roboczej dostawy ----
-    public async Task<int> UtworzDostaweAsync(UtworzDostaweRequest request)
+    public async Task<int> UtworzDostaweAsync(UtworzDostaweRequest request, int pracownikId)
     {
+        if (await _dostawcy.GetByIdAsync(request.DostawcaId) is null)
+            throw new ValidationException("Podany dostawca nie istnieje – należy najpierw dodać go do kartoteki.");
+
         var dostawa = new Dostawa
         {
             DostawcaId = request.DostawcaId,
-            PracownikId = request.PracownikId,
+            PracownikId = pracownikId,
             DataDostawy = DateTimeOffset.UtcNow,
             Status = StatusDostawy.ROBOCZA,
             NumerRampy = request.NumerRampy,
@@ -82,7 +90,6 @@ public class DostawaService : IDostawaService
         }
         else
         {
-            // Termin ważności = data produkcji + okres ważności towaru
             var dataWaznosci = request.DataProdukcji.AddDays(towar.OkresWaznosciDni);
             if (dataWaznosci < DateOnly.FromDateTime(DateTime.UtcNow))
             {
@@ -121,10 +128,12 @@ public class DostawaService : IDostawaService
         if (pozycja.StatusWeryfikacji != StatusWeryfikacjiPozycji.OK)
             throw new ConflictException("Pozycja musi mieć status OK przed przydziałem miejsc.");
 
-        var sumaPrzydzielona = request.Przydzialy.Sum(p => p.Ilosc);
-        if (sumaPrzydzielona != pozycja.Ilosc)
+        var jużPrzydzielone = (await _stany.FindAsync(s => s.Partia.PozycjaDostawyId == pozycja.Id)).Sum(s => s.Ilosc);
+        var sumaNowegoPrzydzialu = request.Przydzialy.Sum(p => p.Ilosc);
+        if (jużPrzydzielone + sumaNowegoPrzydzialu != pozycja.Ilosc)
             throw new ValidationException(
-                $"Suma przydzielonych ilości ({sumaPrzydzielona}) musi być równa ilości pozycji ({pozycja.Ilosc}).");
+                $"Suma przydziałów ({jużPrzydzielone + sumaNowegoPrzydzialu}) musi być równa ilości pozycji ({pozycja.Ilosc}). " +
+                $"Przydzielono dotąd: {jużPrzydzielone}.");
 
         foreach (var przydzial in request.Przydzialy)
         {
@@ -137,7 +146,6 @@ public class DostawaService : IDostawaService
                     $"Brak wolnego miejsca w {miejsce.Kod}: wolne {miejsce.Pojemnosc - zajete}, żądane {przydzial.Ilosc}.");
         }
 
-        // Partia powstaje raz dla danej pozycji dostawy (relacja 1:1), stan rozkładamy na wiele miejsc.
         var partia = (await _partie.FindAsync(p => p.PozycjaDostawyId == pozycja.Id)).FirstOrDefault();
         if (partia is null)
         {
@@ -153,13 +161,12 @@ public class DostawaService : IDostawaService
                 DataPrzyjecia = DateTimeOffset.UtcNow
             };
 
-            // Dodatkowe zabezpieczenie – nie przydzielamy miejsc dla towaru już przeterminowanego
             var dataWaznosci = partia.DataProdukcji.AddDays(partia.OkresWaznosciDni);
             if (dataWaznosci < DateOnly.FromDateTime(DateTime.UtcNow))
                 throw new ConflictException("Nie można przydzielić miejsca – towar jest już przeterminowany.");
 
             await _partie.AddAsync(partia);
-            await _partie.SaveChangesAsync(); // potrzebujemy Id partii pod stan_partii_miejsce
+            await _partie.SaveChangesAsync();
         }
 
         foreach (var przydzial in request.Przydzialy)
@@ -179,7 +186,7 @@ public class DostawaService : IDostawaService
         await _stany.SaveChangesAsync();
     }
 
-    // ---- UC05 krok 6-7: zatwierdzenie dostawy (nieodwracalne) + dokument rozliczeniowy ----
+    // ---- UC05 krok 6-7: zatwierdzenie dostawy (nieodwracalne) ----
     public async Task<DostawaWidok> ZatwierdzAsync(int dostawaId, ZatwierdzDostaweRequest request, int pracownikId)
     {
         var dostawa = await _dostawy.GetZPozycjamiAsync(dostawaId)
@@ -194,11 +201,10 @@ public class DostawaService : IDostawaService
 
         foreach (var pozycja in dostawa.Pozycje)
         {
-            var przydzielono = (await _stany.FindAsync(
-                s => s.Partia.PozycjaDostawyId == pozycja.Id)).Sum(s => s.Ilosc);
+            var przydzielono = pozycja.Partia?.Stany.Sum(s => s.Ilosc) ?? 0;
             if (przydzielono != pozycja.Ilosc)
                 throw new ConflictException(
-                    $"Pozycja {pozycja.Id} nie ma w pełni przydzielonego miejsca w magazynie ({przydzielono}/{pozycja.Ilosc}).");
+                    $"Pozycja „{pozycja.Towar.Nazwa}” nie ma w pełni przydzielonego miejsca w magazynie ({przydzielono}/{pozycja.Ilosc}).");
         }
 
         dostawa.Status = StatusDostawy.ZATWIERDZONA;
@@ -221,11 +227,57 @@ public class DostawaService : IDostawaService
         return new DostawaWidok(
             dostawa.Id,
             dostawa.NumerDokumentu,
+            dostawa.DostawcaId,
             dostawa.Dostawca.Nazwa,
             dostawa.Status.ToString(),
             dostawa.DataDostawy,
+            dostawa.NumerRampy,
+            dostawa.Kierowca,
+            dostawa.NrPojazdu,
             dostawa.Pozycje.Select(p => new PozycjaDostawyWidok(
-                p.Id, p.Towar.Nazwa, p.Ilosc, p.DataProdukcji, p.CenaZakupu,
-                p.StatusWeryfikacji.ToString(), p.UwagiWeryfikacji)).ToList());
+                p.Id, p.TowarId, p.Towar.Nazwa, p.Ilosc, p.DataProdukcji, p.CenaZakupu,
+                p.StatusWeryfikacji.ToString(), p.UwagiWeryfikacji,
+                p.Partia?.Stany.Sum(s => s.Ilosc) ?? 0)).ToList());
+    }
+
+    public async Task<List<DostawaListaWidok>> ListujAsync()
+    {
+        var lista = await _dostawy.GetWszystkieAsync();
+        return lista.Select(d => new DostawaListaWidok(
+            d.Id, d.NumerDokumentu, d.Dostawca.Nazwa, d.Status.ToString(), d.DataDostawy, d.Pozycje.Count)).ToList();
+    }
+
+    public async Task<List<DostawcaWidok>> GetDostawcyAsync()
+    {
+        var lista = await _dostawcy.GetAllAsync();
+        return lista.Select(d => new DostawcaWidok(d.Id, d.Nazwa, d.Nip)).OrderBy(d => d.Nazwa).ToList();
+    }
+
+    public async Task<DostawcaWidok> NowyDostawcaAsync(NowyDostawcaRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Nazwa) || string.IsNullOrWhiteSpace(request.Nip))
+            throw new ValidationException("Nazwa i NIP dostawcy są wymagane.");
+
+        var dostawca = new Dostawca
+        {
+            Nazwa = request.Nazwa.Trim(),
+            Nip = request.Nip.Trim(),
+            Adres = request.Adres,
+            Telefon = request.Telefon,
+            Email = request.Email
+        };
+        await _dostawcy.AddAsync(dostawca);
+        await _dostawcy.SaveChangesAsync();
+        return new DostawcaWidok(dostawca.Id, dostawca.Nazwa, dostawca.Nip);
+    }
+
+    public async Task<List<MiejsceWolneWidok>> GetWolneMiejscaAsync()
+    {
+        var miejsca = await _miejsca.Query().Include(m => m.Magazyn).Include(m => m.Stany).ToListAsync();
+        return miejsca.Select(m =>
+        {
+            var zajete = m.Stany.Sum(s => s.Ilosc);
+            return new MiejsceWolneWidok(m.Id, m.Kod, m.Magazyn.Nazwa, m.Pojemnosc, zajete, m.Pojemnosc - zajete);
+        }).OrderBy(m => m.Magazyn).ThenBy(m => m.Kod).ToList();
     }
 }
