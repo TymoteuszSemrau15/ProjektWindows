@@ -3,5 +3,6 @@
 public enum RolaPracownika
 {
     MAGAZYNIER,
-    KIEROWNIK
+    KIEROWNIK,
+    ADMIN
 }

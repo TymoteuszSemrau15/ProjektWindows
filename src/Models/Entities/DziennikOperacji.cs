@@ -1,4 +1,6 @@
-﻿namespace MagazynProjekt.Models.Entities;
+﻿using System;
+
+namespace MagazynProjekt.Models.Entities;
 
 // UWAGA: tabela niemodyfikowalna (trigger trg_dziennik_niezmienny) – tylko insert.
 public class DziennikOperacji

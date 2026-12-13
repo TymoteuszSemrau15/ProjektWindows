@@ -1,4 +1,7 @@
-﻿namespace MagazynProjekt.Models.Entities;
+﻿using System;
+using System.Collections.Generic;
+
+namespace MagazynProjekt.Models.Entities;
 
 public class Partia
 {

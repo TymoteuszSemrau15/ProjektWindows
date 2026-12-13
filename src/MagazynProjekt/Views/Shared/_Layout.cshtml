@@ -1,0 +1,49 @@
+﻿<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] — Magazyn</title>
+    <link rel="stylesheet" href="~/css/windows.css" />
+</head>
+<body>
+@{
+    var ctrl = ViewContext.RouteData.Values["controller"]?.ToString();
+}
+<div class="shell">
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <aside class="side">
+            <div class="brand">
+                <div class="mark">M</div>
+                <div>
+                    <strong>Magazyn</strong>
+                    <span>zarządzanie stanem</span>
+                </div>
+            </div>
+            <nav>
+                <a class="@(ctrl == "Home" ? "active" : "")" href="/Home">Pulpit</a>
+                <a class="@(ctrl == "Towary" ? "active" : "")" href="/Towary">Towary</a>
+                <a class="@(ctrl == "Dostawy" ? "active" : "")" href="/Dostawy">Dostawa</a>
+                <a class="@(ctrl == "Sprzedaze" ? "active" : "")" href="/Sprzedaze">Sprzedaż</a>
+                <a class="@(ctrl == "Blokady" ? "active" : "")" href="/Blokady">Blokady</a>
+                <a class="@(ctrl == "Raporty" ? "active" : "")" href="/Raporty">Raporty</a>
+                <a class="@(ctrl == "Pracownicy" ? "active" : "")" href="/Pracownicy">Pracownicy</a>
+                <a class="@(ctrl == "Konto" ? "active" : "")" href="/Konto/ZmianaHasla">Hasło</a>
+            </nav>
+            <div class="foot">
+                <div class="who">@User.Identity.Name</div>
+                <button type="button" onclick="logout()">Wyloguj</button>
+            </div>
+        </aside>
+    }
+    <div class="main">
+        <main class="page">
+            @RenderBody()
+        </main>
+    </div>
+</div>
+<script src="~/js/app.js"></script>
+@RenderSection("Scripts", required: false)
+</body>
+</html>

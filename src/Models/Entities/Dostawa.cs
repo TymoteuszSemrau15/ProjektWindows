@@ -1,4 +1,6 @@
-﻿using MagazynProjekt.Models.Enums;
+﻿using System;
+using System.Collections.Generic;
+using MagazynProjekt.Models.Enums;
 
 namespace MagazynProjekt.Models.Entities;
 

@@ -1,0 +1,18 @@
+﻿@{ ViewData["Title"] = "Pulpit"; }
+<h1>Pulpit</h1>
+<p class="lead" id="hello">Operacje magazynowe w jednym miejscu.</p>
+<div class="grid tiles">
+    <a class="tile" href="/Towary"><strong>Towary</strong><span>Szukanie, stany ilościowe i wartościowe.</span></a>
+    <a class="tile" href="/Dostawy"><strong>Dostawa</strong><span>Przyjęcie partii i rozłożenie jej na kilka miejsc.</span></a>
+    <a class="tile" href="/Sprzedaze"><strong>Sprzedaż</strong><span>Wydanie FEFO, faktura i zdjęcie ze stanu.</span></a>
+    <a class="tile" href="/Blokady"><strong>Blokady</strong><span>Wstrzymanie towaru na wybrany okres.</span></a>
+    <a class="tile" href="/Raporty"><strong>Raporty</strong><span>Sprzedaż i dostawy w zadanym zakresie dat.</span></a>
+    <a class="tile" href="/Pracownicy"><strong>Pracownicy</strong><span>Konta magazynierów i kierowników.</span></a>
+</div>
+@section Scripts {
+    <script>
+currentUser().then(u => {
+    if (u) document.getElementById("hello").textContent = u.imieNazwisko + " · " + u.rola;
+});
+</script>
+}

@@ -1,4 +1,7 @@
-﻿using MagazynProjekt.Exceptions;
+﻿using System;
+using System.Linq;
+using System.Threading.Tasks;
+using MagazynProjekt.Exceptions;
 using MagazynProjekt.Models.Dto;
 using MagazynProjekt.Models.Entities;
 using MagazynProjekt.Models.Enums;
@@ -61,11 +64,12 @@ public class DostawaService : IDostawaService
         if (dostawa.Status != StatusDostawy.ROBOCZA)
             throw new ConflictException("Zatwierdzonej dostawy nie można edytować.");
 
-        if (await _towary.GetByIdAsync(request.TowarId) is null)
-            throw new NotFoundException("Nie znaleziono towaru w kartotece.");
+        var towar = await _towary.GetByIdAsync(request.TowarId)
+            ?? throw new NotFoundException("Nie znaleziono towaru w kartotece.");
 
         var status = StatusWeryfikacjiPozycji.OK;
         string? uwagi = null;
+
         if (request.DataProdukcji > DateOnly.FromDateTime(DateTime.UtcNow))
         {
             status = StatusWeryfikacjiPozycji.BLAD;
@@ -75,6 +79,16 @@ public class DostawaService : IDostawaService
         {
             status = StatusWeryfikacjiPozycji.BLAD;
             uwagi = "Ilość i cena zakupu muszą być większe od zera.";
+        }
+        else
+        {
+            // Termin ważności = data produkcji + okres ważności towaru
+            var dataWaznosci = request.DataProdukcji.AddDays(towar.OkresWaznosciDni);
+            if (dataWaznosci < DateOnly.FromDateTime(DateTime.UtcNow))
+            {
+                status = StatusWeryfikacjiPozycji.BLAD;
+                uwagi = $"Towar jest już przeterminowany (data ważności: {dataWaznosci:yyyy-MM-dd}).";
+            }
         }
 
         var pozycja = new PozycjaDostawy
@@ -127,16 +141,23 @@ public class DostawaService : IDostawaService
         var partia = (await _partie.FindAsync(p => p.PozycjaDostawyId == pozycja.Id)).FirstOrDefault();
         if (partia is null)
         {
+            var towar = (await _towary.GetByIdAsync(pozycja.TowarId))!;
             partia = new Partia
             {
                 TowarId = pozycja.TowarId,
                 PozycjaDostawyId = pozycja.Id,
                 DataProdukcji = pozycja.DataProdukcji,
-                OkresWaznosciDni = (await _towary.GetByIdAsync(pozycja.TowarId))!.OkresWaznosciDni,
+                OkresWaznosciDni = towar.OkresWaznosciDni,
                 CenaZakupu = pozycja.CenaZakupu,
                 IloscPrzyjeta = pozycja.Ilosc,
                 DataPrzyjecia = DateTimeOffset.UtcNow
             };
+
+            // Dodatkowe zabezpieczenie – nie przydzielamy miejsc dla towaru już przeterminowanego
+            var dataWaznosci = partia.DataProdukcji.AddDays(partia.OkresWaznosciDni);
+            if (dataWaznosci < DateOnly.FromDateTime(DateTime.UtcNow))
+                throw new ConflictException("Nie można przydzielić miejsca – towar jest już przeterminowany.");
+
             await _partie.AddAsync(partia);
             await _partie.SaveChangesAsync(); // potrzebujemy Id partii pod stan_partii_miejsce
         }

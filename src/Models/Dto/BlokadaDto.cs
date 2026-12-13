@@ -1,4 +1,6 @@
-﻿namespace MagazynProjekt.Models.Dto;
+﻿using System;
+
+namespace MagazynProjekt.Models.Dto;
 
 public record ZalozBlokadeRequest(int TowarId, DateOnly DataOd, DateOnly DataDo, string Notatka, int ZalozylId);
 

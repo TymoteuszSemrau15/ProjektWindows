@@ -1,4 +1,5 @@
-﻿using MagazynProjekt.Models.Entities;
+﻿using System.Linq;
+using MagazynProjekt.Models.Entities;
 
 namespace MagazynProjekt.Repositories.Interfaces;
 

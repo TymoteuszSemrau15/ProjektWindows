@@ -1,4 +1,8 @@
-﻿using MagazynProjekt.Data;
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using MagazynProjekt.Data;
 using MagazynProjekt.Exceptions;
 using MagazynProjekt.Models.Dto;
 using MagazynProjekt.Models.Entities;
@@ -47,7 +51,7 @@ public class SprzedazService : ISprzedazService
         var klient = await _klienci.GetByIdAsync(request.KlientId)
             ?? throw new NotFoundException("Nie znaleziono klienta.");
 
-        // Cały proces (weryfikacja -> wydanie z partii -> faktura) jako jedna transakcja atomowa (UC02 - specjalne wymagania).
+        // Cały proces (weryfikacja -> wydanie z partii -> faktura) jako jedna transakcja atomowa
         await using var transakcja = await _context.Database.BeginTransactionAsync();
         try
         {
@@ -60,9 +64,14 @@ public class SprzedazService : ISprzedazService
                 var towar = await _towary.GetByIdAsync(pozycjaReq.TowarId)
                     ?? throw new NotFoundException($"Nie znaleziono towaru {pozycjaReq.TowarId}.");
 
-                var aktywnaBlokada = (await _blokady.FindAsync(
-                    b => b.TowarId == towar.Id && b.DataZdjecia == null)).Any();
-                if (aktywnaBlokada)
+                // Blokada aktywna tylko gdy nie zdjęta i bieżąca data w okresie DataOd–DataDo
+                var aktywnaBlokada = await _blokady.FindAsync(b =>
+                    b.TowarId == towar.Id
+                    && b.DataZdjecia == null
+                    && b.DataOd <= dzisiaj
+                    && b.DataDo >= dzisiaj);
+
+                if (aktywnaBlokada.Any())
                     throw new ConflictException($"Towar '{towar.Nazwa}' jest zablokowany i nie może zostać sprzedany.");
 
                 var partieFefo = (await _partie.GetDostepnePartieFefoAsync(towar.Id))
@@ -141,11 +150,19 @@ public class SprzedazService : ISprzedazService
             await _dziennik.ZapiszAsync(request.PracownikId, "SPRZEDAZ", "sprzedaz", sprzedaz.Id,
                 $"Sprzedaż na rzecz klienta {klient.Nazwa}, faktura {numerFaktury}, brutto {sumaBrutto:F2}.");
 
+            // Bezpieczne mapowanie bez .Result
+            var pozycjeWidok = new List<PozycjaSprzedazyWidok>();
+            foreach (var p in pozycjeSprzedazy)
+            {
+                var t = await _towary.GetByIdAsync(p.TowarId);
+                pozycjeWidok.Add(new PozycjaSprzedazyWidok(
+                    t!.Nazwa, p.Ilosc, p.CenaNetto, p.StawkaVat));
+            }
+
             return new SprzedazWidok(
                 sprzedaz.Id, faktura.NumerFaktury, sprzedaz.DataSprzedazy,
                 sumaNetto, sumaVat, sumaBrutto,
-                pozycjeSprzedazy.Select(p => new PozycjaSprzedazyWidok(
-                    _towary.GetByIdAsync(p.TowarId).Result!.Nazwa, p.Ilosc, p.CenaNetto, p.StawkaVat)).ToList());
+                pozycjeWidok);
         }
         catch
         {

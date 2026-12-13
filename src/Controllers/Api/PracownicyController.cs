@@ -1,8 +1,10 @@
-﻿using MagazynProjekt.Models.Dto;
+﻿using System.Collections.Generic;
+using MagazynProjekt.Models.Dto;
 using MagazynProjekt.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
+using System.Threading.Tasks;
 
 namespace MagazynProjekt.Controllers.Api;
 

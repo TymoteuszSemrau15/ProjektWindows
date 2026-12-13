@@ -1,0 +1,45 @@
+﻿@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Logowanie — Magazyn</title>
+    <link rel="stylesheet" href="~/css/windows.css" />
+</head>
+<body>
+<div class="login-wrap">
+    <form id="form" class="card login-card">
+        <div class="brand" style="padding-bottom:18px;">
+            <div class="mark">M</div>
+            <div>
+                <strong>Magazyn</strong>
+                <span>system wewnętrzny</span>
+            </div>
+        </div>
+        <h1>Zaloguj się</h1>
+        <p class="lead">Konto startowe: admin / admin</p>
+        <div id="msg"></div>
+        <div class="stack">
+            <label>Login<input id="login" autocomplete="username" value="admin" required /></label>
+            <label>Hasło<input id="haslo" type="password" autocomplete="current-password" required /></label>
+            <button class="primary" type="submit">Wejdź</button>
+        </div>
+    </form>
+</div>
+<script src="~/js/app.js"></script>
+<script>
+document.getElementById("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+        const r = await api("/api/auth/login", "POST", { login: val("login"), haslo: val("haslo") });
+        location.href = r.wymaganaZmianaHasla ? "/Konto/ZmianaHasla" : "/Home";
+    } catch (err) {
+        show(document.getElementById("msg"), err.message, "bad");
+    }
+});
+</script>
+</body>
+</html>

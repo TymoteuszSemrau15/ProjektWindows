@@ -1,4 +1,6 @@
-﻿namespace MagazynProjekt.Models.Entities;
+﻿using System;
+
+namespace MagazynProjekt.Models.Entities;
 
 public class Klient
 {

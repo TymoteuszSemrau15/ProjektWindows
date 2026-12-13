@@ -1,4 +1,6 @@
-﻿namespace MagazynProjekt.Models.Entities;
+﻿using System;
+
+namespace MagazynProjekt.Models.Entities;
 
 public class Blokada
 {
@@ -15,6 +17,10 @@ public class Blokada
     public string? PowodZdjecia { get; set; }
     public int? ZdjalId { get; set; }
     public Pracownik? Zdjal { get; set; }
-
-    public bool JestAktywna => DataZdjecia == null;
+    
+    
+    public bool JestAktywna =>
+        DataZdjecia == null
+        && DataOd <= DateOnly.FromDateTime(DateTime.UtcNow)
+        && DataDo >= DateOnly.FromDateTime(DateTime.UtcNow);
 }

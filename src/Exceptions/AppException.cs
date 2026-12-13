@@ -1,4 +1,7 @@
-﻿namespace MagazynProjekt.Exceptions;
+﻿using System;
+using Microsoft.AspNetCore.Http;
+
+namespace MagazynProjekt.Exceptions;
 
 /// Bazowy wyjątek domenowy – niesie kod HTTP do zwrócenia przez middleware.
 public abstract class AppException : Exception

@@ -1,4 +1,6 @@
-﻿namespace MagazynProjekt.Models.Entities;
+﻿using System.Collections.Generic;
+
+namespace MagazynProjekt.Models.Entities;
 
 public class Producent
 {

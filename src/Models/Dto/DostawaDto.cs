@@ -1,4 +1,7 @@
-﻿namespace MagazynProjekt.Models.Dto;
+﻿using System;
+using System.Collections.Generic;
+
+namespace MagazynProjekt.Models.Dto;
 
 public record UtworzDostaweRequest(int DostawcaId, int PracownikId, string? NumerRampy, string? Kierowca, string? NrPojazdu);
 

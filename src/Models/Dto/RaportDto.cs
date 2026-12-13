@@ -1,4 +1,6 @@
-﻿namespace MagazynProjekt.Models.Dto;
+﻿using System;
+
+namespace MagazynProjekt.Models.Dto;
 
 public record RaportSprzedazyRequest(DateOnly DataOd, DateOnly DataDo, string GrupujPo); // "produkty" | "klienci"
 public record RaportDostawRequest(DateOnly DataOd, DateOnly DataDo, string GrupujPo);    // "produkty" | "dostawcy" | "pracownik"

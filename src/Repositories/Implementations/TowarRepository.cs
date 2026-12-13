@@ -1,4 +1,5 @@
-﻿using MagazynProjekt.Data;
+﻿using System.Linq;
+using MagazynProjekt.Data;
 using MagazynProjekt.Models.Entities;
 using MagazynProjekt.Repositories.Interfaces;
 using Microsoft.EntityFrameworkCore;

@@ -1,4 +1,8 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 using MagazynProjekt.Exceptions;
 using MagazynProjekt.Models.Dto;
 using MagazynProjekt.Models.Entities;
@@ -13,7 +17,9 @@ public class BlokadaService : IBlokadaService
     private readonly IGenericRepository<Towar> _towary;
     private readonly IDziennikOperacjiRepository _dziennik;
 
-    public BlokadaService(IBlokadaRepository blokady, IGenericRepository<Towar> towary,
+    public BlokadaService(
+        IBlokadaRepository blokady,
+        IGenericRepository<Towar> towary,
         IDziennikOperacjiRepository dziennik)
     {
         _blokady = blokady;
@@ -31,7 +37,14 @@ public class BlokadaService : IBlokadaService
         if (string.IsNullOrWhiteSpace(request.Notatka))
             throw new ValidationException("Notatka blokująca jest polem obowiązkowym.");
 
-        if (await _blokady.GetAktywnaDlaTowaruAsync(request.TowarId) is not null)
+        // Sprawdzenie nakładających się aktywnych blokad (również w warstwie aplikacji)
+        var nakladajace = await _blokady.FindAsync(b =>
+            b.TowarId == request.TowarId
+            && b.DataZdjecia == null
+            && b.DataOd <= request.DataDo
+            && b.DataDo >= request.DataOd);
+
+        if (nakladajace.Any())
             throw new ConflictException("Towar ma już aktywną blokadę w nakładającym się okresie.");
 
         var blokada = new Blokada
@@ -49,9 +62,9 @@ public class BlokadaService : IBlokadaService
             await _blokady.AddAsync(blokada);
             await _blokady.SaveChangesAsync();
         }
-        catch (DbUpdateException ex)
+        catch (DbUpdateException)
         {
-            // EXCLUDE USING gist w bazie odrzuci nakładające się okresy, gdyby wyścig ominął powyższy check.
+            // EXCLUDE USING gist w bazie odrzuci nakładające się okresy przy wyścigu
             throw new ConflictException("Nie udało się założyć blokady – nakładający się okres z istniejącą blokadą.");
         }
 

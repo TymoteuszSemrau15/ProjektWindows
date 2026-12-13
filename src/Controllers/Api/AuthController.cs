@@ -1,10 +1,12 @@
-﻿using MagazynProjekt.Models.Dto;
+﻿using System.Collections.Generic;
+using MagazynProjekt.Models.Dto;
 using MagazynProjekt.Services.Interfaces;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
+using System.Threading.Tasks;
 
 namespace MagazynProjekt.Controllers.Api;
 
@@ -31,6 +33,18 @@ public class AuthController : ControllerBase
         await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
 
         return Ok(wynik);
+    }
+
+    [HttpGet("ja")]
+    [Authorize]
+    public IActionResult Ja()
+    {
+        return Ok(new
+        {
+            pracownikId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!),
+            imieNazwisko = User.Identity?.Name,
+            rola = User.FindFirstValue("rola")
+        });
     }
 
     [HttpPost("logout")]
