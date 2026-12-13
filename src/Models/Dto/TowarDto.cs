@@ -1,4 +1,5 @@
-﻿using System;
+﻿
+using System;
 
 namespace MagazynProjekt.Models.Dto;
 
@@ -10,7 +11,10 @@ public record UstawAtrybutyTowaruRequest(
     decimal CenaSprzedazyNetto,
     decimal StawkaVat,
     int MinimalnyStan,
-    decimal? MarzaProcent);
+    decimal? MarzaProcent,
+    decimal DlugoscCm,
+    decimal SzerokoscCm,
+    decimal WysokoscCm);
 
 public record TowarSzczegolyWidok(
     int Id,
@@ -27,7 +31,11 @@ public record TowarSzczegolyWidok(
     int MinimalnyStan,
     int IloscDostepna,
     DateOnly? NajblizszaDataWaznosci,
-    string? MiejsceSkladowania);
+    string? MiejsceSkladowania,
+    decimal DlugoscCm,
+    decimal SzerokoscCm,
+    decimal WysokoscCm,
+    decimal ObjetoscJednostkowaCm3);
 
 public record TowarWyszukanyWidok(
     int Id,
@@ -58,7 +66,6 @@ public record EwidencjaWartosciowaWidok(
     string Nazwa,
     decimal WartoscZakupowa);
 
-
 public record UtworzTowarRequest(
     int ProducentId,
     int RodzajId,
@@ -67,7 +74,10 @@ public record UtworzTowarRequest(
     decimal CenaSprzedazyNetto,
     decimal StawkaVat,
     int MinimalnyStan,
-    decimal? MarzaProcent);
+    decimal? MarzaProcent,
+    decimal DlugoscCm,
+    decimal SzerokoscCm,
+    decimal WysokoscCm);
 
 public record UtworzonyTowarWidok(int Id, string KodKreskowy);
 
@@ -77,4 +87,7 @@ public record NowyProducentRequest(string Nazwa, string Nip, string? Siedziba);
 public record RodzajWidok(int Id, string Nazwa);
 public record NowyRodzajRequest(string Nazwa);
 
-public record UstawWymiaryTowaruRequest(decimal DlugoscCm, decimal SzerokoscCm, decimal WysokoscCm);
+public record UstawWymiaryTowaruRequest(
+    decimal DlugoscCm,
+    decimal SzerokoscCm,
+    decimal WysokoscCm);

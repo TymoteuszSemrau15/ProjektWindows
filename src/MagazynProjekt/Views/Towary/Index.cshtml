@@ -1,13 +1,16 @@
-﻿@{ ViewData["Title"] = "Towary"; }
+﻿
+@{ ViewData["Title"] = "Towary"; }
 @{
 var mozeZarzadzac = User.HasClaim(c => c.Type == "rola" && (c.Value == "KIEROWNIK" || c.Value == "ADMIN"));
 }
+
 <h1>Towary</h1>
 <p class="lead">Wyszukiwanie towarów oraz ich stany ilościowe i wartościowe.</p>
 
 <div class="card" style="margin-bottom:14px;">
     <h2>Dodaj towar</h2>
     <div id="dodajMsg"></div>
+
     <form id="formDodaj" class="form-grid">
         <label>Nazwa towaru
             <input id="n_nazwa" required />
@@ -28,22 +31,47 @@ var mozeZarzadzac = User.HasClaim(c => c.Type == "rola" && (c.Value == "KIEROWNI
         </label>
 
         <label>Cena netto
-            <input id="n_cena" type="number" step="0.01" min="0" required />
+            <input id="n_cena" type="number" step="0.01" min="0.01" required />
         </label>
+
         <label>Stawka VAT %
-            <input id="n_vat" type="number" step="0.01" min="0" value="23" required />
+            <input id="n_vat" type="number" step="0.01" min="0" max="100" value="23" required />
         </label>
+
         <label>Okres ważności (dni)
-            <input id="n_okres" type="number" min="0" required />
+            <input id="n_okres" type="number" min="1" value="365" required />
         </label>
+
         <label>Min. stan
             <input id="n_minStan" type="number" min="0" value="0" required />
         </label>
+
         <label>Marża %
             <input id="n_marza" type="number" step="0.1" min="0" placeholder="opcjonalnie" />
         </label>
 
-        <div class="form-actions">
+        <div style="grid-column:1/-1;">
+            <h3>Wymiary pojedynczej sztuki towaru</h3>
+            <p class="lead">Wymiary podawane w centymetrach. Są wykorzystywane do obliczania zajętości miejsc magazynowych.</p>
+        </div>
+
+        <label>Długość (cm)
+            <input id="n_dlugosc" type="number" step="0.01" min="0.01" required />
+        </label>
+
+        <label>Szerokość (cm)
+            <input id="n_szerokosc" type="number" step="0.01" min="0.01" required />
+        </label>
+
+        <label>Wysokość (cm)
+            <input id="n_wysokosc" type="number" step="0.01" min="0.01" required />
+        </label>
+
+        <div class="form-actions" style="grid-column:1/-1;">
+            <strong id="n_objetosc">Objętość jednej sztuki: 0 cm³</strong>
+        </div>
+
+        <div class="form-actions" style="grid-column:1/-1;">
             <button class="primary" type="submit">Dodaj towar</button>
         </div>
     </form>
@@ -54,6 +82,7 @@ var mozeZarzadzac = User.HasClaim(c => c.Type == "rola" && (c.Value == "KIEROWNI
         <label>Szukaj
             <input id="fraza" placeholder="nazwa lub producent" />
         </label>
+
         <label>Sortuj po
             <select id="sortujPo">
                 <option value="nazwa">Nazwa</option>
@@ -64,12 +93,14 @@ var mozeZarzadzac = User.HasClaim(c => c.Type == "rola" && (c.Value == "KIEROWNI
                 <option value="data_waznosci">Data ważności</option>
             </select>
         </label>
+
         <label class="checkbox-field">
             <span>&nbsp;</span>
             <span class="checkbox-row">
                 <input type="checkbox" id="malejaco" /> malejąco
             </span>
         </label>
+
         <button class="primary" id="szukaj" type="button" style="align-self:flex-end;">Szukaj</button>
     </div>
 </div>
@@ -109,35 +140,65 @@ var mozeZarzadzac = User.HasClaim(c => c.Type == "rola" && (c.Value == "KIEROWNI
             <h2>Edytuj towar</h2>
             <button type="button" class="modal-close" id="btnZamknijEdycje" aria-label="Zamknij">&times;</button>
         </div>
+
         <div id="edytujMsg"></div>
+
         <form id="formEdytuj" class="form-grid">
             <input type="hidden" id="e_id" />
+
             <label>Nazwa towaru
                 <input id="e_nazwa" required />
             </label>
+
             <label>Producent
                 <select id="e_producentId" required></select>
             </label>
+
             <label>Rodzaj
                 <select id="e_rodzajId" required></select>
             </label>
+
             <label>Cena netto
-                <input id="e_cena" type="number" step="0.01" min="0" required />
+                <input id="e_cena" type="number" step="0.01" min="0.01" required />
             </label>
+
             <label>Stawka VAT %
-                <input id="e_vat" type="number" step="0.01" min="0" required />
+                <input id="e_vat" type="number" step="0.01" min="0" max="100" required />
             </label>
+
             <label>Okres ważności (dni)
-                <input id="e_okres" type="number" min="0" placeholder="opcjonalnie" />
+                <input id="e_okres" type="number" min="1" required />
             </label>
+
             <label>Min. stan
                 <input id="e_minStan" type="number" min="0" required />
             </label>
+
             <label>Marża %
                 <input id="e_marza" type="number" step="0.1" min="0" placeholder="opcjonalnie" />
             </label>
 
-            <div class="form-actions">
+            <div style="grid-column:1/-1;">
+                <h3>Wymiary pojedynczej sztuki towaru</h3>
+            </div>
+
+            <label>Długość (cm)
+                <input id="e_dlugosc" type="number" step="0.01" min="0.01" required />
+            </label>
+
+            <label>Szerokość (cm)
+                <input id="e_szerokosc" type="number" step="0.01" min="0.01" required />
+            </label>
+
+            <label>Wysokość (cm)
+                <input id="e_wysokosc" type="number" step="0.01" min="0.01" required />
+            </label>
+
+            <div class="form-actions" style="grid-column:1/-1;">
+                <strong id="e_objetosc">Objętość jednej sztuki: 0 cm³</strong>
+            </div>
+
+            <div class="form-actions" style="grid-column:1/-1;">
                 <button type="button" id="btnAnulujEdycje">Anuluj</button>
                 <button class="primary" type="submit">Zapisz zmiany</button>
             </div>
@@ -150,50 +211,119 @@ var mozeZarzadzac = User.HasClaim(c => c.Type == "rola" && (c.Value == "KIEROWNI
 <script>
     const mozeZarzadzac = @Html.Raw(mozeZarzadzac.ToString().ToLower());
 
+    // ==========================================
+    // OBLICZANIE OBJĘTOŚCI TOWARU
+    // ==========================================
+
+    function aktualizujObjetosc(prefix) {
+        const dlugosc = parseFloat(val(prefix + "_dlugosc")) || 0;
+        const szerokosc = parseFloat(val(prefix + "_szerokosc")) || 0;
+        const wysokosc = parseFloat(val(prefix + "_wysokosc")) || 0;
+
+        const objetosc = dlugosc * szerokosc * wysokosc;
+
+        const element = document.getElementById(prefix + "_objetosc");
+
+        if (element) {
+            element.textContent =
+                `Objętość jednej sztuki: ${objetosc.toFixed(2)} cm³`;
+        }
+    }
+
+    function podlaczLiczenieObjetosci(prefix) {
+        ["dlugosc", "szerokosc", "wysokosc"].forEach(nazwa => {
+            const element = document.getElementById(prefix + "_" + nazwa);
+
+            if (element) {
+                element.addEventListener("input", () => {
+                    aktualizujObjetosc(prefix);
+                });
+            }
+        });
+    }
+
+    podlaczLiczenieObjetosci("n");
+
+    if (mozeZarzadzac) {
+        podlaczLiczenieObjetosci("e");
+    }
+
+    // ==========================================
+    // WYSZUKIWANIE TOWARÓW
+    // ==========================================
+
     async function szukaj() {
         const msg = document.getElementById("msg");
         const tbody = document.getElementById("wyniki");
+
         msg.innerHTML = "";
         tbody.innerHTML = "<tr><td colspan='9'>Ładowanie...</td></tr>";
+
         const params = new URLSearchParams({
             fraza: val("fraza"),
             sortujPo: val("sortujPo"),
             malejaco: document.getElementById("malejaco").checked
         });
+
         try {
-            const data = await api("/api/towary/wyszukaj?" + params.toString(), "GET");
+            const data = await api(
+                "/api/towary/wyszukaj?" + params.toString(),
+                "GET"
+            );
+
             const wiersze = Array.isArray(data) ? data : data.wyniki;
+
             if (!wiersze || wiersze.length === 0) {
                 tbody.innerHTML = "";
-                show(msg, (data.komunikat || "Nie znaleziono towarów."), "info");
+                show(msg, data.komunikat || "Nie znaleziono towarów.", "info");
                 return;
             }
+
             tbody.innerHTML = wiersze.map(w => `
-            <tr data-id="${w.id}">
-                <td>${w.nazwa}</td>
-                <td>${w.producent}</td>
-                <td>${w.rodzaj}</td>
-                <td>${w.cenaSprzedazyNetto.toFixed(2)} zł</td>
-                <td>${w.marzaProcent != null ? w.marzaProcent.toFixed(1) + "%" : "—"}</td>
-                <td>${w.iloscDostepna}</td>
-                <td>${w.najblizszaDataWaznosci || "—"}</td>
-                <td>${w.miejsceSkladowania || "—"}</td>
-                <td class="actions-cell">
-                    <button type="button" class="szczegoly-btn" data-id="${w.id}">Szczegóły</button>
-                    ${mozeZarzadzac ? `
-                        <button type="button" class="edytuj-btn" data-id="${w.id}">Edytuj</button>
-                        <button type="button" class="danger usun-btn" data-id="${w.id}" data-nazwa="${w.nazwa}">Usuń</button>
-                    ` : ""}
-                </td>
-            </tr>
-        `).join("");
+                <tr data-id="${w.id}">
+                    <td>${w.nazwa}</td>
+                    <td>${w.producent}</td>
+                    <td>${w.rodzaj}</td>
+                    <td>${w.cenaSprzedazyNetto.toFixed(2)} zł</td>
+                    <td>${w.marzaProcent != null ? w.marzaProcent.toFixed(1) + "%" : "—"}</td>
+                    <td>${w.iloscDostepna}</td>
+                    <td>${w.najblizszaDataWaznosci || "—"}</td>
+                    <td>${w.miejsceSkladowania || "—"}</td>
+                    <td class="actions-cell">
+                        <button type="button" class="szczegoly-btn" data-id="${w.id}">
+                            Szczegóły
+                        </button>
+
+                        ${mozeZarzadzac ? `
+                            <button type="button" class="edytuj-btn" data-id="${w.id}">
+                                Edytuj
+                            </button>
+                            <button type="button" class="danger usun-btn"
+                                    data-id="${w.id}"
+                                    data-nazwa="${w.nazwa}">
+                                Usuń
+                            </button>
+                        ` : ""}
+                    </td>
+                </tr>
+            `).join("");
+
         } catch (err) {
             tbody.innerHTML = "";
             show(msg, err.message, "bad");
         }
     }
 
-    async function wczytajProducentowIRodzaje(selProducent, selRodzaj, wybierzProducentaId, wybierzRodzajId) {
+    // ==========================================
+    // PRODUCENCI I RODZAJE
+    // ==========================================
+
+    async function wczytajProducentowIRodzaje(
+        selProducent,
+        selRodzaj,
+        wybierzProducentaId,
+        wybierzRodzajId
+    ) {
         const [producenci, rodzaje] = await Promise.all([
             api("/api/towary/producenci", "GET"),
             api("/api/towary/rodzaje", "GET")
@@ -201,53 +331,114 @@ var mozeZarzadzac = User.HasClaim(c => c.Type == "rola" && (c.Value == "KIEROWNI
 
         selProducent.innerHTML = producenci.length === 0
             ? `<option value="">— brak producentów —</option>`
-            : producenci.map(p => `<option value="${p.id}">${p.nazwa}</option>`).join("");
+            : producenci.map(p =>
+                `<option value="${p.id}">${p.nazwa}</option>`
+            ).join("");
 
         selRodzaj.innerHTML = rodzaje.length === 0
             ? `<option value="">— brak rodzajów —</option>`
-            : rodzaje.map(r => `<option value="${r.id}">${r.nazwa}</option>`).join("");
+            : rodzaje.map(r =>
+                `<option value="${r.id}">${r.nazwa}</option>`
+            ).join("");
 
-        if (wybierzProducentaId) selProducent.value = wybierzProducentaId;
-        if (wybierzRodzajId) selRodzaj.value = wybierzRodzajId;
+        if (wybierzProducentaId)
+            selProducent.value = wybierzProducentaId;
+
+        if (wybierzRodzajId)
+            selRodzaj.value = wybierzRodzajId;
     }
+
+    // ==========================================
+    // DODAWANIE PRODUCENTA
+    // ==========================================
 
     document.getElementById("btnNowyProducent").addEventListener("click", async () => {
         const nazwa = prompt("Nazwa nowego producenta:");
+
         if (!nazwa) return;
+
         const nip = prompt("NIP (dokładnie 10 cyfr):");
+
         if (!nip) return;
+
         try {
-            const nowy = await api("/api/towary/producenci", "POST", { nazwa, nip });
+            const nowy = await api("/api/towary/producenci", "POST", {
+                nazwa,
+                nip
+            });
+
             await wczytajProducentowIRodzaje(
-                document.getElementById("n_producentId"), document.getElementById("n_rodzajId"),
-                nowy.id, document.getElementById("n_rodzajId").value);
+                document.getElementById("n_producentId"),
+                document.getElementById("n_rodzajId"),
+                nowy.id,
+                document.getElementById("n_rodzajId").value
+            );
+
         } catch (err) {
             show(document.getElementById("dodajMsg"), err.message, "bad");
         }
     });
+
+    // ==========================================
+    // DODAWANIE RODZAJU
+    // ==========================================
 
     document.getElementById("btnNowyRodzaj").addEventListener("click", async () => {
         const nazwa = prompt("Nazwa nowego rodzaju:");
+
         if (!nazwa) return;
+
         try {
-            const nowy = await api("/api/towary/rodzaje", "POST", { nazwa });
+            const nowy = await api("/api/towary/rodzaje", "POST", {
+                nazwa
+            });
+
             await wczytajProducentowIRodzaje(
-                document.getElementById("n_producentId"), document.getElementById("n_rodzajId"),
-                document.getElementById("n_producentId").value, nowy.id);
+                document.getElementById("n_producentId"),
+                document.getElementById("n_rodzajId"),
+                document.getElementById("n_producentId").value,
+                nowy.id
+            );
+
         } catch (err) {
             show(document.getElementById("dodajMsg"), err.message, "bad");
         }
     });
 
+    // ==========================================
+    // DODAWANIE TOWARU
+    // ==========================================
+
     document.getElementById("formDodaj").addEventListener("submit", async (e) => {
         e.preventDefault();
+
         const msg = document.getElementById("dodajMsg");
+
         const producentId = document.getElementById("n_producentId").value;
         const rodzajId = document.getElementById("n_rodzajId").value;
+
         if (!producentId || !rodzajId) {
-            show(msg, "Wybierz producenta i rodzaj (lub dodaj nowy przyciskiem „Nowy”).", "bad");
+            show(
+                msg,
+                "Wybierz producenta i rodzaj (lub dodaj nowy przyciskiem „Nowy”).",
+                "bad"
+            );
             return;
         }
+
+        const dlugosc = parseFloat(val("n_dlugosc"));
+        const szerokosc = parseFloat(val("n_szerokosc"));
+        const wysokosc = parseFloat(val("n_wysokosc"));
+
+        if (
+            !Number.isFinite(dlugosc) || dlugosc <= 0 ||
+            !Number.isFinite(szerokosc) || szerokosc <= 0 ||
+            !Number.isFinite(wysokosc) || wysokosc <= 0
+        ) {
+            show(msg, "Podaj prawidłowe wymiary towaru większe od zera.", "bad");
+            return;
+        }
+
         try {
             const wynik = await api("/api/towary", "POST", {
                 producentId: parseInt(producentId),
@@ -257,45 +448,112 @@ var mozeZarzadzac = User.HasClaim(c => c.Type == "rola" && (c.Value == "KIEROWNI
                 stawkaVat: parseFloat(val("n_vat")),
                 okresWaznosciDni: parseInt(val("n_okres")),
                 minimalnyStan: parseInt(val("n_minStan")),
-                marzaProcent: val("n_marza") ? parseFloat(val("n_marza")) : null
+                marzaProcent: val("n_marza")
+                    ? parseFloat(val("n_marza"))
+                    : null,
+
+                // WYMIARY TOWARU
+                dlugoscCm: dlugosc,
+                szerokoscCm: szerokosc,
+                wysokoscCm: wysokosc
             });
 
-            show(msg, `Towar dodany. Kod kreskowy: ${wynik.kodKreskowy}`, "ok");
+            show(
+                msg,
+                `Towar dodany. Kod kreskowy: ${wynik.kodKreskowy}`,
+                "ok"
+            );
+
             document.getElementById("formDodaj").reset();
-            await wczytajProducentowIRodzaje(document.getElementById("n_producentId"), document.getElementById("n_rodzajId"));
-            szukaj();
+
+            aktualizujObjetosc("n");
+
+            await wczytajProducentowIRodzaje(
+                document.getElementById("n_producentId"),
+                document.getElementById("n_rodzajId")
+            );
+
+            await szukaj();
+
         } catch (err) {
             show(msg, err.message, "bad");
         }
     });
 
+    // ==========================================
+    // URUCHOMIENIE WYSZUKIWANIA
+    // ==========================================
+
     document.getElementById("szukaj").addEventListener("click", szukaj);
-    document.getElementById("fraza").addEventListener("keydown", e => { if (e.key === "Enter") szukaj(); });
-    wczytajProducentowIRodzaje(document.getElementById("n_producentId"), document.getElementById("n_rodzajId"));
+
+    document.getElementById("fraza").addEventListener("keydown", e => {
+        if (e.key === "Enter") szukaj();
+    });
+
+    wczytajProducentowIRodzaje(
+        document.getElementById("n_producentId"),
+        document.getElementById("n_rodzajId")
+    );
+
     szukaj();
+
+    // ==========================================
+    // OBSŁUGA PRZYCISKÓW W TABELI
+    // ==========================================
 
     document.getElementById("wyniki").addEventListener("click", async (e) => {
         const szczegolyBtn = e.target.closest(".szczegoly-btn");
-        if (szczegolyBtn) { await pokazSzczegoly(parseInt(szczegolyBtn.dataset.id)); return; }
+
+        if (szczegolyBtn) {
+            await pokazSzczegoly(parseInt(szczegolyBtn.dataset.id));
+            return;
+        }
 
         const edytujBtn = e.target.closest(".edytuj-btn");
-        if (edytujBtn) { await otworzEdycje(parseInt(edytujBtn.dataset.id)); return; }
+
+        if (edytujBtn) {
+            await otworzEdycje(parseInt(edytujBtn.dataset.id));
+            return;
+        }
 
         const usunBtn = e.target.closest(".usun-btn");
-        if (usunBtn) { await usunTowar(parseInt(usunBtn.dataset.id), usunBtn.dataset.nazwa); return; }
+
+        if (usunBtn) {
+            await usunTowar(
+                parseInt(usunBtn.dataset.id),
+                usunBtn.dataset.nazwa
+            );
+            return;
+        }
     });
+
+    // ==========================================
+    // SZCZEGÓŁY TOWARU
+    // ==========================================
 
     async function pokazSzczegoly(id) {
         const card = document.getElementById("szczegolyCard");
         const tresc = document.getElementById("szczegolyTresc");
         const szczegolyMsg = document.getElementById("szczegolyMsg");
+
         szczegolyMsg.innerHTML = "";
         card.style.display = "block";
         tresc.innerHTML = "Ładowanie...";
+
         card.scrollIntoView({ behavior: "smooth" });
+
         try {
             const t = await api("/api/towary/" + id, "GET");
+
             const json = JSON.stringify(t);
+
+            const dlugosc = t.dlugoscCm ?? 0;
+            const szerokosc = t.szerokoscCm ?? 0;
+            const wysokosc = t.wysokoscCm ?? 0;
+
+            const objetosc = t.objetoscJednostkowaCm3 ??
+                (dlugosc * szerokosc * wysokosc);
+
             tresc.innerHTML = `
                 <table>
                     <tr><th>ID</th><td>${t.id}</td></tr>
@@ -311,17 +569,34 @@ var mozeZarzadzac = User.HasClaim(c => c.Type == "rola" && (c.Value == "KIEROWNI
                     <tr><th>Ilość dostępna</th><td>${t.iloscDostepna}</td></tr>
                     <tr><th>Najbliższa data ważności</th><td>${t.najblizszaDataWaznosci ?? "—"}</td></tr>
                     <tr><th>Miejsce</th><td>${t.miejsceSkladowania ?? "—"}</td></tr>
+
+                    <tr><th colspan="2">Wymiary pojedynczej sztuki</th></tr>
+                    <tr><th>Długość</th><td>${dlugosc} cm</td></tr>
+                    <tr><th>Szerokość</th><td>${szerokosc} cm</td></tr>
+                    <tr><th>Wysokość</th><td>${wysokosc} cm</td></tr>
+                    <tr><th>Objętość jednostkowa</th><td>${Number(objetosc).toFixed(2)} cm³</td></tr>
                 </table>
+
                 <div style="text-align:center; margin-top:16px;">
-                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(json)}" alt="Kod QR towaru" />
-                    <p class="lead" style="margin-top:8px;">Kod QR zawiera pełne dane towaru w formacie JSON.</p>
+                    <img
+                        src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(json)}"
+                        alt="Kod QR towaru"
+                    />
+                    <p class="lead" style="margin-top:8px;">
+                        Kod QR zawiera pełne dane towaru w formacie JSON.
+                    </p>
                 </div>
             `;
+
         } catch (err) {
             tresc.innerHTML = "";
             show(szczegolyMsg, err.message, "bad");
         }
     }
+
+    // ==========================================
+    // EDYCJA I USUWANIE
+    // ==========================================
 
     @if (mozeZarzadzac)
     {
@@ -331,11 +606,16 @@ var mozeZarzadzac = User.HasClaim(c => c.Type == "rola" && (c.Value == "KIEROWNI
     async function otworzEdycje(id) {
         const msg = document.getElementById("edytujMsg");
         msg.innerHTML = "";
+
         try {
             const [t] = await Promise.all([
                 api("/api/towary/" + id, "GET"),
-                wczytajProducentowIRodzaje(document.getElementById("e_producentId"), document.getElementById("e_rodzajId"))
+                wczytajProducentowIRodzaje(
+                    document.getElementById("e_producentId"),
+                    document.getElementById("e_rodzajId")
+                )
             ]);
+
             document.getElementById("e_id").value = t.id;
             document.getElementById("e_nazwa").value = t.nazwa;
             document.getElementById("e_producentId").value = t.producentId;
@@ -345,7 +625,16 @@ var mozeZarzadzac = User.HasClaim(c => c.Type == "rola" && (c.Value == "KIEROWNI
             document.getElementById("e_okres").value = t.okresWaznosciDni;
             document.getElementById("e_minStan").value = t.minimalnyStan;
             document.getElementById("e_marza").value = t.marzaProcent ?? "";
+
+            // POBRANIE WYMIARÓW Z API
+            document.getElementById("e_dlugosc").value = t.dlugoscCm ?? "";
+            document.getElementById("e_szerokosc").value = t.szerokoscCm ?? "";
+            document.getElementById("e_wysokosc").value = t.wysokoscCm ?? "";
+
+            aktualizujObjetosc("e");
+
             overlay.classList.add("open");
+
         } catch (err) {
             show(msg, err.message, "bad");
         }
@@ -355,37 +644,100 @@ var mozeZarzadzac = User.HasClaim(c => c.Type == "rola" && (c.Value == "KIEROWNI
         overlay.classList.remove("open");
     }
 
-    document.getElementById("btnZamknijEdycje").addEventListener("click", zamknijEdycje);
-    document.getElementById("btnAnulujEdycje").addEventListener("click", zamknijEdycje);
-    overlay.addEventListener("click", (e) => { if (e.target === overlay) zamknijEdycje(); });
+    document.getElementById("btnZamknijEdycje")
+        .addEventListener("click", zamknijEdycje);
 
-    document.getElementById("formEdytuj").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const msg = document.getElementById("edytujMsg");
-        const id = document.getElementById("e_id").value;
-        try {
-            await api("/api/towary/" + id + "/atrybuty", "PUT", {
-                producentId: parseInt(val("e_producentId")),
-                rodzajId: parseInt(val("e_rodzajId")),
-                nazwa: val("e_nazwa"),
-                cenaSprzedazyNetto: parseFloat(val("e_cena")),
-                stawkaVat: parseFloat(val("e_vat")),
-                okresWaznosciDni: val("e_okres") ? parseInt(val("e_okres")) : 0,
-                minimalnyStan: parseInt(val("e_minStan")),
-                marzaProcent: val("e_marza") ? parseFloat(val("e_marza")) : null
-            });
-            zamknijEdycje();
-            szukaj();
-        } catch (err) {
-            show(msg, err.message, "bad");
-        }
+    document.getElementById("btnAnulujEdycje")
+        .addEventListener("click", zamknijEdycje);
+
+    overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) zamknijEdycje();
     });
 
+   
+
+    document.getElementById("formEdytuj")
+        .addEventListener("submit", async (e) => {
+
+            e.preventDefault();
+
+            const msg = document.getElementById("edytujMsg");
+            const id = document.getElementById("e_id").value;
+
+            const dlugosc = parseFloat(val("e_dlugosc"));
+            const szerokosc = parseFloat(val("e_szerokosc"));
+            const wysokosc = parseFloat(val("e_wysokosc"));
+
+            if (
+                !Number.isFinite(dlugosc) || !(dlugosc > 0) ||
+                !Number.isFinite(szerokosc) || !(szerokosc > 0) ||
+                !Number.isFinite(wysokosc) || !(wysokosc > 0)
+            ) {
+                show(
+                    msg,
+                    "Podaj prawidłowe wymiary towaru większe od zera.",
+                    "bad"
+                );
+                return;
+            }
+
+            try {
+                await api("/api/towary/" + id + "/atrybuty", "PUT", {
+                    producentId: parseInt(val("e_producentId")),
+                    rodzajId: parseInt(val("e_rodzajId")),
+                    nazwa: val("e_nazwa"),
+                    cenaSprzedazyNetto: parseFloat(val("e_cena")),
+                    stawkaVat: parseFloat(val("e_vat")),
+                    okresWaznosciDni: parseInt(val("e_okres")),
+                    minimalnyStan: parseInt(val("e_minStan")),
+                    marzaProcent: val("e_marza")
+                        ? parseFloat(val("e_marza"))
+                        : null,
+
+                    // WYMIARY TOWARU
+                    dlugoscCm: dlugosc,
+                    szerokoscCm: szerokosc,
+                    wysokoscCm: wysokosc
+                });
+
+                show(
+                    document.getElementById("msg"),
+                    "Dane towaru zostały zaktualizowane.",
+                    "ok"
+                );
+
+                zamknijEdycje();
+
+                await szukaj();
+
+                // Odśwież szczegóły, jeśli aktualnie wyświetlany
+                // jest właśnie edytowany towar.
+                const szczegolyCard =
+                    document.getElementById("szczegolyCard");
+
+                if (szczegolyCard.style.display !== "none") {
+                    await pokazSzczegoly(parseInt(id));
+                }
+
+            } catch (err) {
+                show(msg, err.message, "bad");
+            }
+        });
+
+   
+
     async function usunTowar(id, nazwa) {
-        if (!confirm(`Usunąć towar „${nazwa}”? Towar zniknie z listy, ale historia dostaw i sprzedaży zostaje zachowana.`)) return;
+        if (!confirm(
+            `Usunąć towar „${nazwa}”? Towar zniknie z listy, ale historia dostaw i sprzedaży zostaje zachowana.`
+        )) return;
+
         try {
             await api("/api/towary/" + id, "DELETE");
-            szukaj();
+
+            await szukaj();
+
+            document.getElementById("szczegolyCard").style.display = "none";
+
         } catch (err) {
             show(document.getElementById("msg"), err.message, "bad");
         }

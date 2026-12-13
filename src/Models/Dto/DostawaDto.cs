@@ -36,7 +36,14 @@ public record PozycjaDostawyWidok(
     decimal CenaZakupu,
     string StatusWeryfikacji,
     string? UwagiWeryfikacji,
-    int PrzydzielonaIlosc);
+    int PrzydzielonaIlosc,
+    List<PrzydzieloneMiejsceWidok> Miejsca);
+
+public record PrzydzieloneMiejsceWidok(
+    int MiejsceId,
+    string Kod,
+    string Magazyn,
+    int Ilosc);
 
 public record DostawaListaWidok(
     int Id,
@@ -47,4 +54,5 @@ public record DostawaListaWidok(
     int LiczbaPozycji);
 
 public record DostawcaWidok(int Id, string Nazwa, string Nip);
+
 public record NowyDostawcaRequest(string Nazwa, string Nip, string? Adres, string? Telefon, string? Email);

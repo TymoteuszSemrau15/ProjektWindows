@@ -1,6 +1,10 @@
-﻿﻿@{ ViewData["Title"] = "Miejsca magazynowe"; }
+﻿
+@{
+ViewData["Title"] = "Miejsca magazynowe";
+}
+
 <h1>Miejsca magazynowe</h1>
-<p class="lead">Magazyny i miejsca (regały/półki) wraz z ich pojemnością objętościową.</p>
+<p class="lead">Magazyny i miejsca (regały/półki) wraz z ich pojemnością oraz aktualną zawartością.</p>
 
 <div class="card" style="margin-bottom:14px;">
     <h2>Magazyny</h2>
@@ -52,6 +56,7 @@
                 <th>Pojemność (cm³)</th>
                 <th>Zajęte (cm³)</th>
                 <th>Wolne (cm³)</th>
+                <th>Zawartość miejsca</th>
             </tr>
             </thead>
             <tbody id="listaMiejsc"></tbody>
@@ -64,18 +69,28 @@
     async function wczytajMagazynyDoSelecta() {
         const sel = document.getElementById("m_magazynId");
         const magazyny = await api("/api/miejsca/magazyny", "GET");
+
         sel.innerHTML = magazyny.length === 0
             ? `<option value="">— najpierw dodaj magazyn —</option>`
-            : magazyny.map(m => `<option value="${m.id}">${m.nazwa}</option>`).join("");
+            : magazyny.map(m =>
+                `<option value="${m.id}">${m.nazwa}</option>`
+            ).join("");
     }
 
     document.getElementById("formMagazyn").addEventListener("submit", async (e) => {
         e.preventDefault();
+
         const msg = document.getElementById("magazynMsg");
+
         try {
-            await api("/api/miejsca/magazyny", "POST", { nazwa: val("mg_nazwa") });
+            await api("/api/miejsca/magazyny", "POST", {
+                nazwa: val("mg_nazwa")
+            });
+
             document.getElementById("formMagazyn").reset();
+
             show(msg, "Magazyn dodany.", "ok");
+
             await wczytajMagazynyDoSelecta();
         } catch (err) {
             show(msg, err.message, "bad");
@@ -84,9 +99,15 @@
 
     document.getElementById("formMiejsce").addEventListener("submit", async (e) => {
         e.preventDefault();
+
         const msg = document.getElementById("miejsceMsg");
         const magazynId = val("m_magazynId");
-        if (!magazynId) { show(msg, "Wybierz magazyn (lub dodaj nowy powyżej).", "bad"); return; }
+
+        if (!magazynId) {
+            show(msg, "Wybierz magazyn (lub dodaj nowy powyżej).", "bad");
+            return;
+        }
+
         try {
             await api("/api/miejsca", "POST", {
                 magazynId: parseInt(magazynId),
@@ -95,32 +116,59 @@
                 szerokoscCm: parseFloat(val("m_szerokosc")),
                 wysokoscCm: parseFloat(val("m_wysokosc"))
             });
+
             document.getElementById("formMiejsce").reset();
+
             show(msg, "Miejsce dodane.", "ok");
+
             await odswiezListe();
         } catch (err) {
             show(msg, err.message, "bad");
         }
     });
 
+    function renderujZawartosc(m) {
+        const towary = Array.isArray(m.towary) ? m.towary : [];
+
+        if (towary.length === 0) {
+            return `<span class="subtle">Puste miejsce</span>`;
+        }
+
+        return `
+            <div style="display:flex; flex-direction:column; gap:5px;">
+                ${towary.map(t => `
+                    <div>
+                        <strong>${t.towar}</strong>
+                        <span class="subtle"> — ${t.ilosc} szt.</span>
+                    </div>
+                `).join("")}
+            </div>
+        `;
+    }
+
     async function odswiezListe() {
         const msg = document.getElementById("listaMsg");
         const tbody = document.getElementById("listaMiejsc");
+
         msg.innerHTML = "";
+
         try {
             const lista = await api("/api/miejsca", "GET");
+
             if (lista.length === 0) {
                 tbody.innerHTML = "";
                 show(msg, "Brak zdefiniowanych miejsc.", "info");
                 return;
             }
+
             tbody.innerHTML = lista.map(m => `
                 <tr>
                     <td>${m.magazyn}</td>
-                    <td>${m.kod}</td>
-                    <td>${m.pojemnoscCm3.toFixed(0)}</td>
-                    <td>${m.zajeteCm3.toFixed(0)}</td>
-                    <td>${m.wolneCm3.toFixed(0)}</td>
+                    <td><strong>${m.kod}</strong></td>
+                    <td>${Number(m.pojemnoscCm3).toFixed(0)}</td>
+                    <td>${Number(m.zajeteCm3).toFixed(0)}</td>
+                    <td>${Number(m.wolneCm3).toFixed(0)}</td>
+                    <td>${renderujZawartosc(m)}</td>
                 </tr>
             `).join("");
         } catch (err) {
@@ -128,7 +176,15 @@
         }
     }
 
-    wczytajMagazynyDoSelecta();
-    odswiezListe();
+    async function inicjalizuj() {
+        try {
+            await wczytajMagazynyDoSelecta();
+            await odswiezListe();
+        } catch (err) {
+            show(document.getElementById("listaMsg"), err.message, "bad");
+        }
+    }
+
+    inicjalizuj();
 </script>
 }

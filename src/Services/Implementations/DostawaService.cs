@@ -183,7 +183,7 @@ public class DostawaService : IDostawaService
         await _pozycjeDostawy.SaveChangesAsync();
     }
 
-    // ---- Automatyczny przydział wg objętości ----
+    
     public async Task AutoPrzydzielMiejscaAsync(int dostawaId, int pozycjaDostawyId)
     {
         var dostawa = await _dostawy.GetByIdAsync(dostawaId)
@@ -251,8 +251,14 @@ public class DostawaService : IDostawaService
             var miejsce = await _miejsca.GetByIdAsync(przydzial.MiejsceId)
                 ?? throw new NotFoundException($"Nie znaleziono miejsca magazynowego {przydzial.MiejsceId}.");
 
-            var zajeteCm3 = (await _stany.FindAsync(s => s.MiejsceId == miejsce.Id))
-                .Sum(s => s.Ilosc * towar.ObjetoscJednostkowaCm3);
+            var stanyWMiejscu = await _stany.Query()
+                .Where(s => s.MiejsceId == miejsce.Id)
+                .Include(s => s.Partia)
+                .ThenInclude(p => p.Towar)
+                .ToListAsync();
+
+            var zajeteCm3 = stanyWMiejscu.Sum(s =>
+                s.Ilosc * s.Partia.Towar.ObjetoscJednostkowaCm3);
             var potrzebneCm3 = przydzial.Ilosc * towar.ObjetoscJednostkowaCm3;
 
             if (zajeteCm3 + potrzebneCm3 > miejsce.PojemnoscCm3)
@@ -332,10 +338,11 @@ public class DostawaService : IDostawaService
         return await GetAsync(dostawaId);
     }
 
+    
     public async Task<DostawaWidok> GetAsync(int dostawaId)
     {
         var dostawa = await _dostawy.GetZPozycjamiAsync(dostawaId)
-            ?? throw new NotFoundException("Nie znaleziono dostawy.");
+                      ?? throw new NotFoundException("Nie znaleziono dostawy.");
 
         return new DostawaWidok(
             dostawa.Id,
@@ -348,10 +355,28 @@ public class DostawaService : IDostawaService
             dostawa.Kierowca,
             dostawa.NrPojazdu,
             dostawa.Pozycje.Select(p => new PozycjaDostawyWidok(
-                p.Id, p.TowarId, p.Towar.Nazwa, p.Ilosc, p.DataProdukcji, p.CenaZakupu,
-                p.StatusWeryfikacji.ToString(), p.UwagiWeryfikacji,
-                p.Partia?.Stany.Sum(s => s.Ilosc) ?? 0)).ToList());
+                p.Id,
+                p.TowarId,
+                p.Towar.Nazwa,
+                p.Ilosc,
+                p.DataProdukcji,
+                p.CenaZakupu,
+                p.StatusWeryfikacji.ToString(),
+                p.UwagiWeryfikacji,
+                p.Partia?.Stany.Sum(s => s.Ilosc) ?? 0,
+                p.Partia?.Stany
+                    .Select(s => new PrzydzieloneMiejsceWidok(
+                        s.MiejsceId,
+                        s.Miejsce.Kod,
+                        s.Miejsce.Magazyn.Nazwa,
+                        s.Ilosc))
+                    .OrderBy(m => m.Magazyn)
+                    .ThenBy(m => m.Kod)
+                    .ToList()
+                ?? new List<PrzydzieloneMiejsceWidok>()
+            )).ToList());
     }
+
 
     public async Task<List<DostawaListaWidok>> ListujAsync()
     {
@@ -384,17 +409,46 @@ public class DostawaService : IDostawaService
         return new DostawcaWidok(dostawca.Id, dostawca.Nazwa, dostawca.Nip);
     }
 
+    
     public async Task<List<MiejsceWidok>> GetWolneMiejscaAsync()
     {
         var miejsca = await _miejsca.Query()
             .Include(m => m.Magazyn)
-            .Include(m => m.Stany).ThenInclude(s => s.Partia).ThenInclude(p => p.Towar)
+            .Include(m => m.Stany)
+            .ThenInclude(s => s.Partia)
+            .ThenInclude(p => p.Towar)
             .ToListAsync();
 
         return miejsca.Select(m =>
-        {
-            var zajete = m.Stany.Sum(s => s.Ilosc * s.Partia.Towar.ObjetoscJednostkowaCm3);
-            return new MiejsceWidok(m.Id, m.Kod, m.Magazyn.Nazwa, m.PojemnoscCm3, zajete, m.PojemnoscCm3 - zajete);
-        }).OrderBy(m => m.Magazyn).ThenBy(m => m.Kod).ToList();
+            {
+                var zajete = m.Stany.Sum(s =>
+                    s.Ilosc * s.Partia.Towar.ObjetoscJednostkowaCm3);
+
+                var towary = m.Stany
+                    .GroupBy(s => new
+                    {
+                        s.Partia.TowarId,
+                        s.Partia.Towar.Nazwa
+                    })
+                    .Select(g => new TowarWMiejscuWidok(
+                        g.Key.TowarId,
+                        g.Key.Nazwa,
+                        g.Sum(s => s.Ilosc)))
+                    .OrderBy(t => t.Towar)
+                    .ToList();
+
+                return new MiejsceWidok(
+                    m.Id,
+                    m.Kod,
+                    m.Magazyn.Nazwa,
+                    m.PojemnoscCm3,
+                    zajete,
+                    m.PojemnoscCm3 - zajete,
+                    towary);
+            })
+            .OrderBy(m => m.Magazyn)
+            .ThenBy(m => m.Kod)
+            .ToList();
     }
+
 }
